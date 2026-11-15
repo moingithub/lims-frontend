@@ -72,7 +72,7 @@ export function CylinderCleanUp() {
 
   const handleConfirm = async () => {
     if (lines.length === 0) {
-      toast.error("Add at least one cylinder to confirm clean-up.");
+      toast.error("Add at least one cylinder to confirm check-in.");
       return;
     }
 
@@ -86,7 +86,7 @@ export function CylinderCleanUp() {
       setLines([]);
     } catch (error) {
       const message =
-        error instanceof Error ? error.message : "Failed to confirm clean-up";
+        error instanceof Error ? error.message : "Failed to confirm check-in";
       toast.error(message);
     } finally {
       setIsSubmitting(false);
@@ -99,7 +99,9 @@ export function CylinderCleanUp() {
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle className="font-bold text-2xl">Cylinder Clean-Up</CardTitle>
+          <CardTitle className="font-bold text-2xl">
+            Clean Cylinder Check-In
+          </CardTitle>
         </CardHeader>
         <CardContent className="space-y-8">
           <div className="space-y-2">
@@ -150,7 +152,7 @@ export function CylinderCleanUp() {
                   Saving…
                 </>
               ) : (
-                "Confirm Clean-Up"
+                "Confirm Check-In"
               )}
             </Button>
             <Button

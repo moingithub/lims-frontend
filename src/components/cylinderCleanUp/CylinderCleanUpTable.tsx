@@ -28,7 +28,7 @@ export function CylinderCleanUpTable({
             <TableRow>
               <TableHead>Cylinder Number</TableHead>
               <TableHead>Cylinder Type</TableHead>
-              <TableHead>Clean-Up Date</TableHead>
+              <TableHead>Check-In Date</TableHead>
               <TableHead className="w-[100px] text-right">Delete</TableHead>
             </TableRow>
           </TableHeader>

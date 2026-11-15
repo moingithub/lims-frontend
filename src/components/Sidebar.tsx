@@ -82,7 +82,7 @@ export function Sidebar({ activePage, onNavigate }: SidebarProps) {
     },
     {
       id: "cylinder-cleanup",
-      label: "Cylinder Clean-Up",
+      label: "Clean Cylinder Check-In",
       icon: <SprayCan className="w-5 h-5 text-slate-600" />,
       moduleName: "cylinder_master",
     },
