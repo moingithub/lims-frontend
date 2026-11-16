@@ -21,6 +21,7 @@ import {
   analyzedByOptionsForSelect,
   getDisplayPressure,
   instrumentOptionsForSelect,
+  sampleMethodOptionsForSelect,
   ReportFileRecord,
   ReportTemplateDownloadFields,
   reportFilesService,
@@ -80,6 +81,7 @@ export function ReportTemplateDialog({
   const [analyzedBy, setAnalyzedBy] = useState("");
   const [effectiveStartDate, setEffectiveStartDate] = useState("");
   const [effectiveEndDate, setEffectiveEndDate] = useState("");
+  const [sampleMethod, setSampleMethod] = useState("");
   const [isLoadingFields, setIsLoadingFields] = useState(false);
 
   useEffect(() => {
@@ -99,6 +101,7 @@ export function ReportTemplateDialog({
         setAnalyzedBy(fields.analyzedBy);
         setEffectiveStartDate(fields.effectiveStartDate);
         setEffectiveEndDate(fields.effectiveEndDate);
+        setSampleMethod(fields.sampleMethod);
       })
       .catch(() => {
         if (cancelled) return;
@@ -116,6 +119,7 @@ export function ReportTemplateDialog({
 
   const instrumentOptions = instrumentOptionsForSelect(instrument);
   const analyzedByOptions = analyzedByOptionsForSelect(analyzedBy);
+  const sampleMethodOptions = sampleMethodOptionsForSelect(sampleMethod);
   const fieldsDisabled = isSaving || isLoadingFields;
 
   const handlePressureChange = (raw: string) => {
@@ -125,7 +129,14 @@ export function ReportTemplateDialog({
 
   const handleDownload = () => {
     if (!selectedTemplate || !isValidPressureValue(pressureMeasured)) return;
-    if (!instrument || !analyzedOn.trim() || !analyzedBy) return;
+    if (
+      !instrument ||
+      !analyzedOn.trim() ||
+      !analyzedBy ||
+      !sampleMethod.trim()
+    ) {
+      return;
+    }
 
     void onDownload(
       record.sample_checkin_id,
@@ -137,6 +148,7 @@ export function ReportTemplateDialog({
         analyzedBy,
         effectiveStartDate: effectiveStartDate.trim(),
         effectiveEndDate: effectiveEndDate.trim(),
+        sampleMethod: sampleMethod.trim(),
       },
     );
   };
@@ -147,7 +159,8 @@ export function ReportTemplateDialog({
     isValidPressureValue(pressureMeasured) &&
     !!instrument &&
     !!analyzedOn.trim() &&
-    !!analyzedBy;
+    !!analyzedBy &&
+    !!sampleMethod.trim();
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -221,6 +234,22 @@ export function ReportTemplateDialog({
                 {analyzedByOptions.map((name) => (
                   <SelectItem key={name} value={name}>
                     {name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-2">
+            <Label>Sample Method</Label>
+            <Select value={sampleMethod} onValueChange={setSampleMethod}>
+              <SelectTrigger disabled={fieldsDisabled}>
+                <SelectValue placeholder="Select sample method" />
+              </SelectTrigger>
+              <SelectContent>
+                {sampleMethodOptions.map((value) => (
+                  <SelectItem key={value} value={value}>
+                    {value}
                   </SelectItem>
                 ))}
               </SelectContent>

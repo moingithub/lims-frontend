@@ -30,6 +30,7 @@ export interface ReportFileRecord {
   analyzed_by?: string | null;
   effective_start_date?: string | null;
   effective_end_date?: string | null;
+  sample_method?: string | null;
 }
 
 function coercePressureField(
@@ -153,7 +154,17 @@ export type ReportFilePatchPayload = {
   analyzed_by?: string | null;
   effective_start_date?: string | null;
   effective_end_date?: string | null;
+  sample_method?: string | null;
 };
+
+export const REPORT_TEMPLATE_SAMPLE_METHODS = [
+  "Purge & Fill",
+  "H2 Pop",
+  "Sample Pump",
+  "Tedlar Bag",
+] as const;
+
+export const DEFAULT_REPORT_SAMPLE_METHOD = REPORT_TEMPLATE_SAMPLE_METHODS[0];
 
 export type ReportTemplateDownloadFields = {
   instrument: string;
@@ -161,6 +172,7 @@ export type ReportTemplateDownloadFields = {
   analyzedBy: string;
   effectiveStartDate: string;
   effectiveEndDate: string;
+  sampleMethod: string;
 };
 
 /** HTML date input (YYYY-MM-DD) → backend effective_* (DD-MM-YYYY). */
@@ -197,6 +209,7 @@ export function buildReportTemplatePatchPayload(
     effective_end_date: fields.effectiveEndDate.trim()
       ? isoDateInputToEffectiveApiDate(fields.effectiveEndDate)
       : null,
+    sample_method: fields.sampleMethod.trim() || null,
   };
 }
 
@@ -237,6 +250,11 @@ export async function loadReportTemplateDownloadFields(
   const effectiveEndDate =
     dateToIsoInput(record.effective_end_date) ||
     dateToIsoInput(sample?.effective_end_date);
+  const sampleMethodRaw = firstNonEmpty(
+    record.sample_method,
+    sample?.sample_method,
+  );
+  const sampleMethod = sampleMethodRaw || DEFAULT_REPORT_SAMPLE_METHOD;
 
   return {
     instrument: instrument || REPORT_TEMPLATE_INSTRUMENTS[0],
@@ -244,6 +262,7 @@ export async function loadReportTemplateDownloadFields(
     analyzedOn,
     effectiveStartDate,
     effectiveEndDate,
+    sampleMethod,
   };
 }
 
@@ -271,6 +290,19 @@ export function analyzedByOptionsForSelect(
     return [trimmed, ...REPORT_TEMPLATE_ANALYZED_BY];
   }
   return REPORT_TEMPLATE_ANALYZED_BY;
+}
+
+export function sampleMethodOptionsForSelect(
+  currentValue: string,
+): readonly string[] {
+  const trimmed = currentValue.trim();
+  if (
+    trimmed &&
+    !(REPORT_TEMPLATE_SAMPLE_METHODS as readonly string[]).includes(trimmed)
+  ) {
+    return [trimmed, ...REPORT_TEMPLATE_SAMPLE_METHODS];
+  }
+  return REPORT_TEMPLATE_SAMPLE_METHODS;
 }
 
 export function isLowPressureRejection(
