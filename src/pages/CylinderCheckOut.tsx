@@ -360,11 +360,15 @@ export function CylinderCheckOut({ currentUser }: CylinderCheckOutProps) {
       cylinder_id: cylinderId,
     };
 
-    setCylinders([...cylinders, newCylinder]);
+    setCylinders((currentCylinders) => [...currentCylinders, newCylinder]);
+    setCheckOutCompleted(false);
+    setCompletedCylinders([]);
   };
 
   const handleRemoveCylinder = (index: number) => {
-    setCylinders(cylinders.filter((_, i) => i !== index));
+    setCylinders((currentCylinders) =>
+      currentCylinders.filter((_, i) => i !== index),
+    );
     toast.success("Cylinder removed");
   };
 

@@ -10,13 +10,20 @@ import {
   TableCell,
 } from "../ui/table";
 import { formatDateUS } from "../../utils/dateUtils";
+import { Button } from "../ui/button";
+import { Trash2 } from "lucide-react";
 
 interface Props {
   checkouts: OpenCheckout[];
   searchTerm: string;
+  onDelete: (checkout: OpenCheckout) => void;
 }
 
-export function OpenCheckoutsTable({ checkouts, searchTerm }: Props) {
+export function OpenCheckoutsTable({
+  checkouts,
+  searchTerm,
+  onDelete,
+}: Props) {
   const filtered = Array.isArray(checkouts)
     ? checkouts.filter((row) => {
         const term = searchTerm.toLowerCase();
@@ -43,13 +50,14 @@ export function OpenCheckoutsTable({ checkouts, searchTerm }: Props) {
             <TableHead>Phone</TableHead>
             <TableHead>Email</TableHead>
             <TableHead>Checkout Date</TableHead>
+            <TableHead className="text-right">Actions</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {filtered.length === 0 ? (
             <TableRow>
               <TableCell
-                colSpan={7}
+                colSpan={8}
                 className="text-center text-muted-foreground py-8"
               >
                 No open checkouts found
@@ -65,6 +73,16 @@ export function OpenCheckoutsTable({ checkouts, searchTerm }: Props) {
                 <TableCell>{row.phone}</TableCell>
                 <TableCell>{row.email}</TableCell>
                 <TableCell>{formatDateUS(row.checkout_date)}</TableCell>
+                <TableCell className="text-right">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label={`Delete checkout ${row.id}`}
+                    onClick={() => onDelete(row)}
+                  >
+                    <Trash2 className="w-4 h-4 text-red-600" />
+                  </Button>
+                </TableCell>
               </TableRow>
             ))
           )}

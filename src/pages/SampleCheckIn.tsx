@@ -1221,7 +1221,7 @@ export function SampleCheckIn({
             <div className="flex gap-2">
               <Button
                 onClick={handleGenerateWorkOrder}
-                disabled={!!workOrderNumber || checkedInCylinders.length === 0}
+                disabled={checkedInCylinders.length === 0}
               >
                 <FileCheck className="w-4 h-4 mr-2" />
                 Generate Work Order

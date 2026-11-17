@@ -34,4 +34,16 @@ export const openCheckoutsService = {
     }
     return await response.json();
   },
+
+  deleteOpenCheckout: async (id: number): Promise<void> => {
+    const response = await fetch(`${API_BASE_URL}/cylinder_checkout/${id}`, {
+      method: "DELETE",
+      headers: buildAuthHeaders(),
+    });
+    if (!response.ok) {
+      throw new Error(
+        await parseApiError(response, "Failed to delete open checkout"),
+      );
+    }
+  },
 };

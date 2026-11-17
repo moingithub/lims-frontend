@@ -53,7 +53,7 @@ export function CylinderMaster({ currentUser }: CylinderMasterProps) {
 
     const loadCylinders = async () => {
       try {
-        const cylinders = await cylinderMasterService.fetchCylinders();
+        const cylinders = await cylinderMasterService.fetchCylinders(true);
         if (isMounted) setCylinderData(cylinders);
       } catch (error) {
         const message =

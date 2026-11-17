@@ -34,6 +34,12 @@ export function CylinderCheckOutForm({
   onAddCustomer,
   onAddContact,
 }: CylinderCheckOutFormProps) {
+  const sortedCustomers = [...customers].sort((a, b) =>
+    a.company_name.localeCompare(b.company_name, undefined, {
+      sensitivity: "base",
+    }),
+  );
+
   return (
     <div className="grid grid-cols-2 gap-4">
       <div className="space-y-2">
@@ -52,7 +58,7 @@ export function CylinderCheckOutForm({
               />
             </SelectTrigger>
             <SelectContent>
-              {customers.map((customer) => (
+              {sortedCustomers.map((customer) => (
                 <SelectItem
                   key={customer.company_code}
                   value={customer.company_code}
