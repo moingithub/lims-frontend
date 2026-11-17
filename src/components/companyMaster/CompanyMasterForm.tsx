@@ -167,52 +167,37 @@ export function CompanyMasterForm({
           />
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-4">
-        <div className="space-y-2">
-          <Label>Pressure Base</Label>
-          <Select
-            value={String(
-              formData.pressure_base === "" ||
-                !PRESSURE_BASE_OPTIONS.some(
-                  (option) => option.value === formData.pressure_base,
-                )
-                ? DEFAULT_PRESSURE_BASE
-                : formData.pressure_base,
-            )}
-            onValueChange={(value) => {
-              const pressure_base = parseFloat(value);
-              onChange({
-                ...formData,
-                pressure_base,
-                pressure_base_factor: getPressureBaseFactor(pressure_base),
-              });
-            }}
-          >
-            <SelectTrigger>
-              <SelectValue placeholder="Select pressure base" />
-            </SelectTrigger>
-            <SelectContent>
-              {PRESSURE_BASE_OPTIONS.map((option) => (
-                <SelectItem key={option.value} value={String(option.value)}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="space-y-2">
-          <Label>Pressure Base Factor</Label>
-          <Input
-            value={
-              formData.pressure_base_factor === ""
-                ? ""
-                : formData.pressure_base_factor
-            }
-            readOnly
-            disabled
-            placeholder="Auto-calculated"
-          />
-        </div>
+      <div className="space-y-2">
+        <Label>Pressure Base</Label>
+        <Select
+          value={String(
+            formData.pressure_base === "" ||
+              !PRESSURE_BASE_OPTIONS.some(
+                (option) => option.value === formData.pressure_base,
+              )
+              ? DEFAULT_PRESSURE_BASE
+              : formData.pressure_base,
+          )}
+          onValueChange={(value) => {
+            const pressure_base = parseFloat(value);
+            onChange({
+              ...formData,
+              pressure_base,
+              pressure_base_factor: getPressureBaseFactor(pressure_base),
+            });
+          }}
+        >
+          <SelectTrigger>
+            <SelectValue placeholder="Select pressure base" />
+          </SelectTrigger>
+          <SelectContent>
+            {PRESSURE_BASE_OPTIONS.map((option) => (
+              <SelectItem key={option.value} value={String(option.value)}>
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
       <div className="space-y-2">
         <Label>Active</Label>

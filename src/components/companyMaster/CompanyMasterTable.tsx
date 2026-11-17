@@ -32,7 +32,6 @@ export function CompanyMasterTable({
             <TableHead>Email</TableHead>
             <TableHead>Charge H2 Pop Fee</TableHead>
             <TableHead>Pressure Base</TableHead>
-            <TableHead>Pressure Base Factor</TableHead>
             <TableHead>Active</TableHead>
             <TableHead className="text-right">Actions</TableHead>
           </TableRow>
@@ -41,7 +40,7 @@ export function CompanyMasterTable({
           {companies.length === 0 ? (
             <TableRow>
               <TableCell
-                colSpan={9}
+                colSpan={8}
                 className="text-center text-muted-foreground py-8"
               >
                 No companies found
@@ -60,7 +59,6 @@ export function CompanyMasterTable({
                     : "No"}
                 </TableCell>
                 <TableCell>{company.pressure_base || "—"}</TableCell>
-                <TableCell>{company.pressure_base_factor || "—"}</TableCell>
                 <TableCell>
                   <span
                     className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs ${
