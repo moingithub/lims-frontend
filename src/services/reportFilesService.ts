@@ -31,7 +31,12 @@ export interface ReportFileRecord {
   effective_start_date?: string | null;
   effective_end_date?: string | null;
   sample_method?: string | null;
+  report_sent?: boolean | null;
 }
+
+export type FetchReportFilesOptions = {
+  reportSent?: boolean;
+};
 
 function coercePressureField(
   value: string | number | null | undefined,
@@ -48,6 +53,7 @@ export function normalizeReportFileRecord(
     ...raw,
     sample_pressure: String(raw.sample_pressure ?? "").trim(),
     pressure_measured: coercePressureField(raw.pressure_measured),
+    report_sent: raw.report_sent === true,
   };
 }
 
@@ -128,6 +134,10 @@ export function getDisplayPressure(record: ReportFileRecord): string {
 export const REJECTED_LOW_PRESSURE_STATUS = "Rejected – Low Pressure";
 
 export const PENDING_PRESSURE_STATUS = "Pending";
+
+export function canDeleteReportFile(record: ReportFileRecord): boolean {
+  return String(record.status ?? "").trim() === PENDING_PRESSURE_STATUS;
+}
 
 export const REPORT_TEMPLATE_INSTRUMENTS = [
   "Inficon_1",
@@ -334,8 +344,18 @@ export function buildPressurePatchPayload(
 export const reportFilesService = {
   loadReportTemplateDownloadFields,
 
-  fetchReportFiles: async (): Promise<ReportFileRecord[]> => {
-    const response = await fetch(`${API_BASE_URL}/report_files`, {
+  fetchReportFiles: async (
+    options?: FetchReportFilesOptions,
+  ): Promise<ReportFileRecord[]> => {
+    const params = new URLSearchParams();
+    if (options?.reportSent === true) {
+      params.set("report_sent", "true");
+    } else if (options?.reportSent === false) {
+      params.set("report_sent", "false");
+    }
+    const query = params.toString();
+    const url = `${API_BASE_URL}/report_files${query ? `?${query}` : ""}`;
+    const response = await fetch(url, {
       method: "GET",
       headers: buildAuthHeaders(),
     });
@@ -350,6 +370,10 @@ export const reportFilesService = {
     return Array.isArray(data)
       ? data.map((row) => normalizeReportFileRecord(row))
       : [];
+  },
+
+  deleteSampleCheckin: async (sampleCheckinId: number): Promise<void> => {
+    await sampleCheckInService.deleteSampleCheckIn(sampleCheckinId);
   },
 
   patchReportFile: async (

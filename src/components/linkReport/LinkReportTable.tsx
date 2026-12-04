@@ -7,14 +7,18 @@ import {
   TableRow,
 } from "../ui/table";
 import { Button } from "../ui/button";
-import { FileDown, Image } from "lucide-react";
-import { ReportFileRecord } from "../../services/reportFilesService";
+import { FileDown, Image, Trash2 } from "lucide-react";
+import {
+  ReportFileRecord,
+  canDeleteReportFile,
+} from "../../services/reportFilesService";
 import { formatDateUS } from "../../utils/dateUtils";
 
 interface LinkReportTableProps {
   records: ReportFileRecord[];
   onDownloadTemplate: (record: ReportFileRecord) => void;
   onViewImage: (imageUrl: string, filename?: string) => void;
+  onDelete: (record: ReportFileRecord) => void;
 }
 
 function displayValue(value: string | number | null | undefined): string {
@@ -35,6 +39,7 @@ export function LinkReportTable({
   records,
   onDownloadTemplate,
   onViewImage,
+  onDelete,
 }: LinkReportTableProps) {
   const columnCount = 10;
 
@@ -90,14 +95,35 @@ export function LinkReportTable({
                   </Button>
                 </TableCell>
                 <TableCell className="text-right">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    title="Download Report Template"
-                    onClick={() => onDownloadTemplate(record)}
-                  >
-                    <FileDown className="w-4 h-4 text-purple-600" />
-                  </Button>
+                  <div className="flex justify-end gap-1">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      title="Download Report Template"
+                      onClick={() => onDownloadTemplate(record)}
+                    >
+                      <FileDown className="w-4 h-4 text-purple-600" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      title={
+                        canDeleteReportFile(record)
+                          ? "Delete sample check-in"
+                          : "Delete is only available when status is Pending"
+                      }
+                      onClick={() => onDelete(record)}
+                      disabled={!canDeleteReportFile(record)}
+                    >
+                      <Trash2
+                        className={`w-4 h-4 ${
+                          canDeleteReportFile(record)
+                            ? "text-red-600"
+                            : "text-gray-400"
+                        }`}
+                      />
+                    </Button>
+                  </div>
                 </TableCell>
               </TableRow>
             ))

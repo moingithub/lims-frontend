@@ -45,13 +45,11 @@ export function Contacts() {
 
     const loadContacts = async () => {
       try {
-        const [contacts, _areas, _companies] = await Promise.all([
-          contactsService.fetchContacts(),
-          companyAreaService.fetchCompanyAreas(),
+        await Promise.all([
           companyMasterService.fetchCompanies(),
+          companyAreaService.fetchCompanyAreas(),
         ]);
-        void _areas;
-        void _companies;
+        const contacts = await contactsService.fetchContacts(true);
         if (isMounted) setContactData(contacts);
       } catch (error) {
         const message =
@@ -118,9 +116,7 @@ export function Contacts() {
         email: formData.email,
         active: formData.active,
       });
-      const updatedContacts = [...contactData, addedContact];
-      setContactData(updatedContacts);
-      contactsService.setContacts(updatedContacts);
+      setContactData(contactsService.getContacts());
       toast.success(`Contact ${addedContact.name} added successfully`);
       setIsAddDialogOpen(false);
     } catch (error) {
@@ -152,11 +148,7 @@ export function Contacts() {
           active: formData.active,
         },
       );
-      const updatedContacts = contactData.map((c) =>
-        c.id === selectedContact.id ? updatedContact : c,
-      );
-      setContactData(updatedContacts);
-      contactsService.setContacts(updatedContacts);
+      setContactData(contactsService.getContacts());
       toast.success(`Contact ${updatedContact.name} updated successfully`);
       setIsEditDialogOpen(false);
     } catch (error) {
@@ -171,11 +163,7 @@ export function Contacts() {
 
     try {
       await contactsService.deleteContact(selectedContact.id);
-      const updatedContacts = contactData.filter(
-        (c) => c.id !== selectedContact.id,
-      );
-      setContactData(updatedContacts);
-      contactsService.setContacts(updatedContacts);
+      setContactData(contactsService.getContacts());
       toast.success(`Contact ${selectedContact.name} deleted successfully`);
       setIsDeleteDialogOpen(false);
       setSelectedContact(null);

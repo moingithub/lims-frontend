@@ -8,17 +8,16 @@ import {
 import { Filter } from "lucide-react";
 
 interface AnalysisReportsFiltersProps {
-  statusFilter: string;
+  reportSentFilter: string;
   customerFilter: string;
   meterNumberFilter: string;
   wellNameFilter: string;
   analysisNumberFilter: string;
-  statuses: string[];
   customers: string[];
   meterNumbers: string[];
   wellNames: string[];
   analysisNumbers: string[];
-  onStatusChange: (value: string) => void;
+  onReportSentFilterChange: (value: string) => void;
   onCustomerChange: (value: string) => void;
   onMeterNumberChange: (value: string) => void;
   onWellNameChange: (value: string) => void;
@@ -26,17 +25,16 @@ interface AnalysisReportsFiltersProps {
 }
 
 export function AnalysisReportsFilters({
-  statusFilter,
+  reportSentFilter,
   customerFilter,
   meterNumberFilter,
   wellNameFilter,
   analysisNumberFilter,
-  statuses,
   customers,
   meterNumbers,
   wellNames,
   analysisNumbers,
-  onStatusChange,
+  onReportSentFilterChange,
   onCustomerChange,
   onMeterNumberChange,
   onWellNameChange,
@@ -100,17 +98,17 @@ export function AnalysisReportsFilters({
           ))}
         </SelectContent>
       </Select>
-      <Select value={statusFilter} onValueChange={onStatusChange}>
-        <SelectTrigger className="w-[180px]">
-          <SelectValue placeholder="Filter by status" />
+      <Select
+        value={reportSentFilter}
+        onValueChange={onReportSentFilterChange}
+      >
+        <SelectTrigger className="w-[200px]">
+          <SelectValue placeholder="Sent to customer" />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value="all">All Statuses</SelectItem>
-          {statuses.map((status) => (
-            <SelectItem key={status} value={status}>
-              {status}
-            </SelectItem>
-          ))}
+          <SelectItem value="all">All</SelectItem>
+          <SelectItem value="sent">Sent to customer</SelectItem>
+          <SelectItem value="not_sent">Not sent</SelectItem>
         </SelectContent>
       </Select>
     </div>

@@ -2,10 +2,15 @@
 import { API_BASE_URL } from "../config/api";
 import { parseApiError } from "../utils/parseApiError";
 import { authService } from "./authService";
+import { companyMasterService } from "./companyMasterService";
 
 export interface CompanyArea {
   id: number;
   company_id: number;
+  /** From API `company_name` (or legacy nested company) / company master. */
+  company_name: string;
+  /** From API `company_code` (or legacy nested company) / company master. */
+  company_code: string;
   area: string;
   description: string;
   gl_code: string;
@@ -21,7 +26,7 @@ type ApiCompanyArea = {
   id: number;
   company_id: number;
   area: string;
-  description: string;
+  description?: string | null;
   gl_code?: string | null;
   pay_key?: string | null;
   po?: string | null;
@@ -29,28 +34,97 @@ type ApiCompanyArea = {
   cost_code?: string | null;
   active: boolean;
   created_by_id: number | null;
+  company_name?: string | null;
+  company_code?: string | null;
+  /** @deprecated API flattens company fields; kept for older payloads */
+  company?: { code?: string | null; name?: string | null } | null;
 };
 
 let companyAreasCache: CompanyArea[] = [];
 let companyAreasLoaded = false;
 
-const mapApiCompanyArea = (area: ApiCompanyArea): CompanyArea => ({
-  id: area.id,
-  company_id: area.company_id,
-  area: area.area,
-  description: area.description,
-  gl_code: area.gl_code?.trim() ?? "",
-  pay_key: area.pay_key?.trim() ?? "",
-  po: area.po?.trim() ?? "",
-  authorized_by: area.authorized_by?.trim() ?? "",
-  cost_code: area.cost_code?.trim() ?? "",
-  active: area.active,
-  created_by: area.created_by_id ?? 0,
-});
+const resolveCompanyLabels = (
+  companyId: number,
+  fromApi: Pick<ApiCompanyArea, "company_name" | "company_code" | "company">,
+): { company_name: string; company_code: string } => {
+  const flatName = fromApi.company_name?.trim();
+  if (flatName) {
+    return {
+      company_name: flatName,
+      company_code: fromApi.company_code?.trim() ?? "",
+    };
+  }
+  const nestedName = fromApi.company?.name?.trim();
+  if (nestedName) {
+    return {
+      company_name: nestedName,
+      company_code: fromApi.company?.code?.trim() ?? "",
+    };
+  }
+  const company = companyMasterService.getCompanyById(companyId);
+  return {
+    company_name: company?.company_name ?? "",
+    company_code: company?.company_code ?? "",
+  };
+};
 
-const serializeCompanyAreaPayload = (
-  companyArea: Omit<CompanyArea, "id" | "created_by">,
-) => ({
+/** Matches GET /company_areas order: company name, area, id. */
+export function sortCompanyAreasByCompanyAndArea(
+  areas: CompanyArea[],
+): CompanyArea[] {
+  return [...areas].sort((a, b) => {
+    const byCompany = a.company_name.localeCompare(b.company_name, undefined, {
+      sensitivity: "base",
+    });
+    if (byCompany !== 0) return byCompany;
+    const byArea = a.area.localeCompare(b.area, undefined, {
+      sensitivity: "base",
+    });
+    if (byArea !== 0) return byArea;
+    return a.id - b.id;
+  });
+}
+
+export function formatCompanyAreaCompanyDisplay(area: CompanyArea): string {
+  const name = area.company_name.trim();
+  const code = area.company_code.trim();
+  if (name && code) return `${name} (${code})`;
+  if (name) return name;
+  if (code) return code;
+  return `Company #${area.company_id}`;
+}
+
+const mapApiCompanyArea = (area: ApiCompanyArea): CompanyArea => {
+  const labels = resolveCompanyLabels(area.company_id, area);
+  return {
+    id: area.id,
+    company_id: area.company_id,
+    company_name: labels.company_name,
+    company_code: labels.company_code,
+    area: area.area,
+    description: area.description?.trim() ?? "",
+    gl_code: area.gl_code?.trim() ?? "",
+    pay_key: area.pay_key?.trim() ?? "",
+    po: area.po?.trim() ?? "",
+    authorized_by: area.authorized_by?.trim() ?? "",
+    cost_code: area.cost_code?.trim() ?? "",
+    active: area.active,
+    created_by: area.created_by_id ?? 0,
+  };
+};
+
+const commitCompanyAreasCache = (areas: CompanyArea[]): CompanyArea[] => {
+  companyAreasCache = sortCompanyAreasByCompanyAndArea(areas);
+  companyAreasLoaded = true;
+  return companyAreasCache;
+};
+
+type CompanyAreaWritePayload = Omit<
+  CompanyArea,
+  "id" | "created_by" | "company_name" | "company_code"
+>;
+
+const serializeCompanyAreaPayload = (companyArea: CompanyAreaWritePayload) => ({
   company_id: companyArea.company_id,
   area: companyArea.area,
   description: companyArea.description,
@@ -94,20 +168,23 @@ export const companyAreaService = {
     }
 
     const data: ApiCompanyArea[] = await response.json();
-    companyAreasCache = Array.isArray(data) ? data.map(mapApiCompanyArea) : [];
-    companyAreasLoaded = true;
-    return companyAreasCache;
+    return commitCompanyAreasCache(
+      Array.isArray(data) ? data.map(mapApiCompanyArea) : [],
+    );
   },
 
   // Replace cached company areas (local updates)
   setCompanyAreas: (areas: CompanyArea[]): void => {
-    companyAreasCache = areas;
-    companyAreasLoaded = true;
+    commitCompanyAreasCache(areas);
   },
+
+  sortByCompanyAndArea: sortCompanyAreasByCompanyAndArea,
+
+  formatCompanyAreaCompanyDisplay,
 
   // Add a new company area
   addCompanyArea: async (
-    companyArea: Omit<CompanyArea, "id" | "created_by">,
+    companyArea: CompanyAreaWritePayload,
   ): Promise<CompanyArea> => {
     const response = await fetch(`${API_BASE_URL}/company_areas`, {
       method: "POST",
@@ -123,15 +200,14 @@ export const companyAreaService = {
 
     const data: ApiCompanyArea = await response.json();
     const createdArea = mapApiCompanyArea(data);
-    companyAreasCache = [...companyAreasCache, createdArea];
-    companyAreasLoaded = true;
+    commitCompanyAreasCache([...companyAreasCache, createdArea]);
     return createdArea;
   },
 
   // Update an existing company area
   updateCompanyArea: async (
     id: number,
-    updatedCompanyArea: Omit<CompanyArea, "created_by">,
+    updatedCompanyArea: CompanyAreaWritePayload & { id?: number },
   ): Promise<CompanyArea> => {
     const response = await fetch(`${API_BASE_URL}/company_areas/${id}`, {
       method: "PUT",
@@ -147,10 +223,9 @@ export const companyAreaService = {
 
     const data: ApiCompanyArea = await response.json();
     const savedArea = mapApiCompanyArea(data);
-    companyAreasCache = companyAreasCache.map((area) =>
-      area.id === id ? savedArea : area,
+    commitCompanyAreasCache(
+      companyAreasCache.map((area) => (area.id === id ? savedArea : area)),
     );
-    companyAreasLoaded = true;
     return savedArea;
   },
 
@@ -167,8 +242,9 @@ export const companyAreaService = {
       );
     }
 
-    companyAreasCache = companyAreasCache.filter((area) => area.id !== id);
-    companyAreasLoaded = true;
+    commitCompanyAreasCache(
+      companyAreasCache.filter((area) => area.id !== id),
+    );
   },
 
   // Search company areas by multiple fields
@@ -176,11 +252,16 @@ export const companyAreaService = {
     companyAreas: CompanyArea[],
     searchTerm: string,
   ): CompanyArea[] => {
+    const normalized = searchTerm.trim().toLowerCase();
+    if (!normalized) return companyAreas;
+
     return companyAreas.filter(
       (area) =>
-        area.company_id.toString().includes(searchTerm) ||
-        area.area.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        area.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        area.company_id.toString().includes(normalized) ||
+        area.company_name.toLowerCase().includes(normalized) ||
+        area.company_code.toLowerCase().includes(normalized) ||
+        area.area.toLowerCase().includes(normalized) ||
+        area.description.toLowerCase().includes(normalized) ||
         area.gl_code.toLowerCase().includes(searchTerm.toLowerCase()) ||
         area.pay_key.toLowerCase().includes(searchTerm.toLowerCase()) ||
         area.po.toLowerCase().includes(searchTerm.toLowerCase()) ||

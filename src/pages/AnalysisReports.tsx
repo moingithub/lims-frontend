@@ -11,34 +11,25 @@ import { toast } from "sonner@2.0.3";
 import {
   analysisReportsService,
   AnalysisReport,
-  GasAnalysisReport,
 } from "../services/analysisReportsService";
 import { SearchBar } from "../components/shared/SearchBar";
 import { AnalysisReportsTable } from "../components/analysisReports/AnalysisReportsTable";
 import { AnalysisReportsFilters } from "../components/analysisReports/AnalysisReportsFilters";
-import { GasAnalysisReportDialog } from "../components/analysisReports/GasAnalysisReportDialog";
 import { companyMasterService } from "../services/companyMasterService";
-import { TagImageDialog } from "../components/sampleCheckIn/TagImageDialog";
 import { linkReportService } from "../services/linkReportService";
 
 export function AnalysisReports() {
   const [searchTerm, setSearchTerm] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
+  const [reportSentFilter, setReportSentFilter] = useState("all");
+  const [updatingReportSentIds, setUpdatingReportSentIds] = useState<
+    Set<number>
+  >(() => new Set());
   const [customerFilter, setCustomerFilter] = useState("all");
   const [meterNumberFilter, setMeterNumberFilter] = useState("all");
   const [wellNameFilter, setWellNameFilter] = useState("all");
   const [analysisNumberFilter, setAnalysisNumberFilter] = useState("all");
   const [analysisData, setAnalysisData] = useState<AnalysisReport[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [selectedReport, setSelectedReport] =
-    useState<GasAnalysisReport | null>(null);
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [isReportLoading, setIsReportLoading] = useState(false);
-  const [selectedTagImage, setSelectedTagImage] = useState<string | null>(null);
-  const [selectedTagImageFilename, setSelectedTagImageFilename] = useState<
-    string | null
-  >(null);
-
   const loadReports = useCallback(async () => {
     try {
       setIsLoading(true);
@@ -60,7 +51,6 @@ export function AnalysisReports() {
     loadReports();
   }, [loadReports]);
 
-  const statuses = analysisReportsService.getUniqueStatuses(analysisData);
   const customers = analysisReportsService.getUniqueCustomers(analysisData);
   const getCascadeFilteredReports = (
     customer: string,
@@ -181,9 +171,9 @@ export function AnalysisReports() {
     filteredData,
     customerFilter,
   );
-  filteredData = analysisReportsService.filterByStatus(
+  filteredData = analysisReportsService.filterByReportSent(
     filteredData,
-    statusFilter,
+    reportSentFilter,
   );
   filteredData = analysisReportsService.filterByMeterNumber(
     filteredData,
@@ -198,25 +188,40 @@ export function AnalysisReports() {
     analysisNumberFilter,
   );
 
-  const handleViewReport = async (report: AnalysisReport) => {
-    setIsDialogOpen(true);
-    setSelectedReport(null);
-    setIsReportLoading(true);
+  const handleReportSentChange = async (
+    report: AnalysisReport,
+    reportSent: boolean,
+  ) => {
+    const id = report.sample_checkin_id;
+    const previous = analysisData;
+
+    setAnalysisData((rows) =>
+      rows.map((row) =>
+        row.sample_checkin_id === id ? { ...row, report_sent: reportSent } : row,
+      ),
+    );
+    setUpdatingReportSentIds((ids) => new Set(ids).add(id));
 
     try {
-      const data = await analysisReportsService.fetchGasAnalysisReport(
-        report.sample_checkin_id,
+      await analysisReportsService.updateReportSent(id, reportSent);
+      toast.success(
+        reportSent
+          ? "Report marked as sent to customer"
+          : "Report marked as not sent",
       );
-      setSelectedReport(data);
     } catch (error) {
+      setAnalysisData(previous);
       toast.error(
         error instanceof Error
           ? error.message
-          : "Failed to load gas analysis report",
+          : "Failed to update sent-to-customer status",
       );
-      setIsDialogOpen(false);
     } finally {
-      setIsReportLoading(false);
+      setUpdatingReportSentIds((ids) => {
+        const next = new Set(ids);
+        next.delete(id);
+        return next;
+      });
     }
   };
 
@@ -270,17 +275,16 @@ export function AnalysisReports() {
               </Button>
             </div>
             <AnalysisReportsFilters
-              statusFilter={statusFilter}
+              reportSentFilter={reportSentFilter}
               customerFilter={customerFilter}
               meterNumberFilter={meterNumberFilter}
               wellNameFilter={wellNameFilter}
               analysisNumberFilter={analysisNumberFilter}
-              statuses={statuses}
               customers={customers}
               meterNumbers={meterNumbers}
               wellNames={wellNames}
               analysisNumbers={analysisNumbers}
-              onStatusChange={setStatusFilter}
+              onReportSentFilterChange={setReportSentFilter}
               onCustomerChange={handleCustomerChange}
               onMeterNumberChange={handleMeterNumberChange}
               onWellNameChange={handleWellNameChange}
@@ -295,12 +299,9 @@ export function AnalysisReports() {
           ) : (
             <AnalysisReportsTable
               reports={filteredData}
-              onViewReport={handleViewReport}
+              updatingReportSentIds={updatingReportSentIds}
               onDownload={handleDownload}
-              onViewImage={(imageUrl, filename) => {
-                setSelectedTagImage(imageUrl);
-                setSelectedTagImageFilename(filename ?? null);
-              }}
+              onReportSentChange={handleReportSentChange}
             />
           )}
 
@@ -309,25 +310,6 @@ export function AnalysisReports() {
           </div>
         </CardContent>
       </Card>
-
-      <GasAnalysisReportDialog
-        open={isDialogOpen}
-        report={selectedReport}
-        isLoading={isReportLoading}
-        onOpenChange={setIsDialogOpen}
-      />
-
-      <TagImageDialog
-        open={Boolean(selectedTagImage)}
-        imageUrl={selectedTagImage}
-        filename={selectedTagImageFilename}
-        onOpenChange={(open) => {
-          if (!open) {
-            setSelectedTagImage(null);
-            setSelectedTagImageFilename(null);
-          }
-        }}
-      />
     </div>
   );
 }

@@ -22,7 +22,6 @@ interface SampleDetailsFormProps {
   sampleType: string;
   flowRate: string;
   pressure: string;
-  pressureUnit: string;
   temperature: string;
   fieldH2S: string;
   costCode: string;
@@ -39,7 +38,6 @@ interface SampleDetailsFormProps {
   onSampleTypeChange: (value: string) => void;
   onFlowRateChange: (value: string) => void;
   onPressureChange: (value: string) => void;
-  onPressureUnitChange: (value: string) => void;
   onTemperatureChange: (value: string) => void;
   onFieldH2SChange: (value: string) => void;
   onCostCodeChange: (value: string) => void;
@@ -59,7 +57,6 @@ export function SampleDetailsForm({
   sampleType,
   flowRate,
   pressure,
-  pressureUnit,
   temperature,
   fieldH2S,
   costCode,
@@ -76,7 +73,6 @@ export function SampleDetailsForm({
   onSampleTypeChange,
   onFlowRateChange,
   onPressureChange,
-  onPressureUnitChange,
   onTemperatureChange,
   onFieldH2SChange,
   onCostCodeChange,
@@ -199,24 +195,9 @@ export function SampleDetailsForm({
               placeholder="Pressure"
               className="flex-1"
             />
-            <RadioGroup
-              value={pressureUnit}
-              onValueChange={onPressureUnitChange}
-              className="flex gap-4"
-            >
-              <div className="flex items-center space-x-2">
-                <RadioGroupItem value="PSIG" id="psig" />
-                <Label htmlFor="psig" className="cursor-pointer">
-                  PSIG
-                </Label>
-              </div>
-              <div className="flex items-center space-x-2">
-                <RadioGroupItem value="PSIA" id="psia" />
-                <Label htmlFor="psia" className="cursor-pointer">
-                  PSIA
-                </Label>
-              </div>
-            </RadioGroup>
+            <span className="text-sm text-muted-foreground shrink-0 w-12">
+              PSIG
+            </span>
           </div>
         </div>
 

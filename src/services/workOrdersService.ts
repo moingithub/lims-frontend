@@ -1,6 +1,10 @@
 export interface WorkOrderWithId {
   id: string;
   customer: string;
+  /** Company area label from API `area`. */
+  area?: string | null;
+  /** Contact name from API `contact_name`. */
+  contact_name?: string | null;
   date: string;
   cylinders: string | number | null;
   amount: number;
@@ -93,6 +97,8 @@ type ApiWorkOrder = {
   work_order_number: string;
   company_id: number;
   company: string;
+  area?: string | null;
+  contact_name?: string | null;
   well_name: string | null;
   meter_number: string | null;
   date: string;
@@ -202,9 +208,17 @@ const buildAuthHeaders = (): HeadersInit => {
   };
 };
 
+const toOptionalDisplayString = (value: unknown): string | null => {
+  if (value == null) return null;
+  const text = String(value).trim();
+  return text.length > 0 ? text : null;
+};
+
 const mapApiWorkOrder = (order: ApiWorkOrder): WorkOrderWithId => ({
   id: order.work_order_number,
-  customer: order.company,
+  customer: order.company?.trim() ?? "",
+  area: toOptionalDisplayString(order.area),
+  contact_name: toOptionalDisplayString(order.contact_name),
   date: order.date,
   cylinders: order.cylinders ?? null,
   amount: typeof order.amount === "number" ? order.amount : 0,
@@ -478,9 +492,26 @@ let workOrderLines: WorkOrderLine[] = [
   },
 ];
 
+export type FetchWorkOrdersOptions = {
+  /** When set, passed as `report_sent` query (dashboard uses `false` for unsent lines). */
+  reportSent?: boolean;
+};
+
 export const workOrdersService = {
-  fetchWorkOrders: async (): Promise<WorkOrderWithId[]> => {
-    const response = await fetch(`${API_BASE_URL}/sample_checkin/workorders`, {
+  fetchWorkOrders: async (
+    options?: FetchWorkOrdersOptions,
+  ): Promise<WorkOrderWithId[]> => {
+    const params = new URLSearchParams();
+    if (options?.reportSent === true) {
+      params.set("report_sent", "true");
+    } else if (options?.reportSent === false) {
+      params.set("report_sent", "false");
+    }
+    const query = params.toString();
+    const url = `${API_BASE_URL}/sample_checkin/workorders${
+      query ? `?${query}` : ""
+    }`;
+    const response = await fetch(url, {
       method: "GET",
       headers: buildAuthHeaders(),
     });
@@ -636,15 +667,89 @@ export const workOrdersService = {
     return diffDays;
   },
 
+  filterByWorkOrderNumber: (
+    orders: WorkOrderWithId[],
+    workOrderNumber: string,
+  ): WorkOrderWithId[] => {
+    if (workOrderNumber === "all") return orders;
+    return orders.filter((order) => order.id === workOrderNumber);
+  },
+
+  filterByCompany: (
+    orders: WorkOrderWithId[],
+    company: string,
+  ): WorkOrderWithId[] => {
+    if (company === "all") return orders;
+    return orders.filter((order) => order.customer === company);
+  },
+
+  filterByArea: (orders: WorkOrderWithId[], area: string): WorkOrderWithId[] => {
+    if (area === "all") return orders;
+    return orders.filter((order) => (order.area ?? "").trim() === area);
+  },
+
+  filterByContact: (
+    orders: WorkOrderWithId[],
+    contact: string,
+  ): WorkOrderWithId[] => {
+    if (contact === "all") return orders;
+    return orders.filter(
+      (order) => (order.contact_name ?? "").trim() === contact,
+    );
+  },
+
+  filterByStatus: (
+    orders: WorkOrderWithId[],
+    status: string,
+  ): WorkOrderWithId[] => {
+    if (status === "all") return orders;
+    return orders.filter((order) => order.status === status);
+  },
+
+  getUniqueWorkOrderNumbers: (orders: WorkOrderWithId[]): string[] => {
+    return Array.from(new Set(orders.map((order) => order.id))).sort();
+  },
+
+  getUniqueCompanies: (orders: WorkOrderWithId[]): string[] => {
+    return Array.from(
+      new Set(
+        orders
+          .map((order) => (order.customer ?? "").trim())
+          .filter((value) => value.length > 0),
+      ),
+    ).sort();
+  },
+
+  getUniqueAreas: (orders: WorkOrderWithId[]): string[] => {
+    return Array.from(
+      new Set(
+        orders
+          .map((order) => (order.area ?? "").trim())
+          .filter((value) => value.length > 0),
+      ),
+    ).sort();
+  },
+
+  getUniqueContacts: (orders: WorkOrderWithId[]): string[] => {
+    return Array.from(
+      new Set(
+        orders
+          .map((order) => (order.contact_name ?? "").trim())
+          .filter((value) => value.length > 0),
+      ),
+    ).sort();
+  },
+
   getPendingColor: (days: number) => {
-    if (days < 2) {
+    const normalized = Math.max(0, Math.floor(Number(days)));
+    if (normalized <= 3) {
       return {
         bg: "bg-green-50",
         text: "text-green-700",
         border: "border-l-green-500",
       };
     }
-    if (days < 7) {
+    if (normalized <= 7) {
       return {
         bg: "bg-yellow-50",
         text: "text-yellow-700",

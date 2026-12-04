@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Card,
   CardContent,
@@ -13,11 +13,11 @@ import {
 } from "../services/workOrdersService";
 import { SearchBar } from "../components/workOrders/SearchBar";
 import { WorkOrdersFilters } from "../components/workOrders/WorkOrdersFilters";
+import { PendingLegend } from "../components/workOrders/PendingLegend";
 import { WorkOrdersTable } from "../components/workOrders/WorkOrdersTable";
 import { EditLineItemsDialog } from "../components/workOrders/EditLineItemsDialog";
 import { ViewWorkOrderDialog } from "../components/workOrders/ViewWorkOrderDialog";
 import { DeleteWorkOrderDialog } from "../components/workOrders/DeleteWorkOrderDialog";
-import { PendingLegend } from "../components/workOrders/PendingLegend";
 import { Pagination } from "../components/workOrders/Pagination";
 import { WorkOrderReportDialog } from "../components/sampleCheckIn/WorkOrderReportDialog";
 import { useAuth } from "../contexts/AuthContext";
@@ -28,11 +28,26 @@ import { companyMasterService } from "../services/companyMasterService";
 import { contactsService } from "../services/contactsService";
 import { resolveWorkOrderReportContact } from "../utils/workOrderReportContact";
 import { resolveDisplayDate } from "../utils/dateUtils";
-
+import {
+  filterWorkOrdersByArea,
+  filterWorkOrdersByCompany,
+  filterWorkOrdersByContact,
+  filterWorkOrdersByStatus,
+  filterWorkOrdersByWorkOrderNumber,
+  getUniqueWorkOrderAreas,
+  getUniqueWorkOrderCompanies,
+  getUniqueWorkOrderContacts,
+  getUniqueWorkOrderNumbers,
+  searchWorkOrders,
+} from "../services/workOrderListFilters";
 export function WorkOrders() {
   const { filterDataByAccess, hasOwnDataRestriction } = useAuth();
   const moduleId = 4;
   const [searchTerm, setSearchTerm] = useState("");
+  const [workOrderFilter, setWorkOrderFilter] = useState("all");
+  const [companyFilter, setCompanyFilter] = useState("all");
+  const [areaFilter, setAreaFilter] = useState("all");
+  const [contactFilter, setContactFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isViewDialogOpen, setIsViewDialogOpen] = useState(false);
@@ -114,14 +129,164 @@ export function WorkOrders() {
     };
   }, [loadOrders]);
 
-  const filteredOrders = orders.filter((order) => {
-    const matchesSearch =
-      order.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      order.customer.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesStatus =
-      statusFilter === "all" || order.status === statusFilter;
-    return matchesSearch && matchesStatus;
-  });
+  useEffect(() => {
+    if (
+      companyFilter !== "all" &&
+      !getUniqueWorkOrderCompanies(orders).includes(companyFilter)
+    ) {
+      setCompanyFilter("all");
+    }
+    if (
+      areaFilter !== "all" &&
+      !getUniqueWorkOrderAreas(
+        filterWorkOrdersByCompany(orders, companyFilter),
+      ).includes(areaFilter)
+    ) {
+      setAreaFilter("all");
+    }
+    if (
+      contactFilter !== "all" &&
+      !getUniqueWorkOrderContacts(
+        filterWorkOrdersByArea(
+          filterWorkOrdersByCompany(orders, companyFilter),
+          areaFilter,
+        ),
+      ).includes(contactFilter)
+    ) {
+      setContactFilter("all");
+    }
+    if (
+      workOrderFilter !== "all" &&
+      !getUniqueWorkOrderNumbers(orders).includes(workOrderFilter)
+    ) {
+      setWorkOrderFilter("all");
+    }
+  }, [orders, companyFilter, areaFilter, contactFilter, workOrderFilter]);
+
+  const getCascadeFilteredOrders = useCallback(
+    (company: string, area: string, contact: string): WorkOrderWithId[] => {
+      let source = orders;
+      source = filterWorkOrdersByCompany(source, company);
+      source = filterWorkOrdersByArea(source, area);
+      source = filterWorkOrdersByContact(source, contact);
+      return source;
+    },
+    [orders],
+  );
+
+  const resetWorkOrderFilterIfInvalid = useCallback(
+    (company: string, area: string, contact: string) => {
+      const available = getUniqueWorkOrderNumbers(
+        getCascadeFilteredOrders(company, area, contact),
+      );
+      if (
+        workOrderFilter !== "all" &&
+        !available.includes(workOrderFilter)
+      ) {
+        setWorkOrderFilter("all");
+      }
+    },
+    [getCascadeFilteredOrders, workOrderFilter],
+  );
+
+  const companies = useMemo(
+    () => getUniqueWorkOrderCompanies(orders),
+    [orders],
+  );
+  const areas = useMemo(
+    () =>
+      getUniqueWorkOrderAreas(
+        getCascadeFilteredOrders(companyFilter, "all", "all"),
+      ),
+    [getCascadeFilteredOrders, companyFilter],
+  );
+  const contacts = useMemo(
+    () =>
+      getUniqueWorkOrderContacts(
+        getCascadeFilteredOrders(companyFilter, areaFilter, "all"),
+      ),
+    [getCascadeFilteredOrders, companyFilter, areaFilter],
+  );
+  const workOrderNumbers = useMemo(
+    () =>
+      getUniqueWorkOrderNumbers(
+        getCascadeFilteredOrders(companyFilter, areaFilter, contactFilter),
+      ),
+    [
+      getCascadeFilteredOrders,
+      companyFilter,
+      areaFilter,
+      contactFilter,
+    ],
+  );
+
+  const handleCompanyChange = (value: string) => {
+    setCompanyFilter(value);
+
+    const availableAreas = getUniqueWorkOrderAreas(
+      getCascadeFilteredOrders(value, "all", "all"),
+    );
+    const nextArea =
+      areaFilter !== "all" && !availableAreas.includes(areaFilter)
+        ? "all"
+        : areaFilter;
+    if (nextArea !== areaFilter) {
+      setAreaFilter("all");
+    }
+
+    const availableContacts = getUniqueWorkOrderContacts(
+      getCascadeFilteredOrders(value, nextArea, "all"),
+    );
+    const nextContact =
+      contactFilter !== "all" && !availableContacts.includes(contactFilter)
+        ? "all"
+        : contactFilter;
+    if (nextContact !== contactFilter) {
+      setContactFilter("all");
+    }
+
+    resetWorkOrderFilterIfInvalid(value, nextArea, nextContact);
+  };
+
+  const handleAreaChange = (value: string) => {
+    setAreaFilter(value);
+
+    const availableContacts = getUniqueWorkOrderContacts(
+      getCascadeFilteredOrders(companyFilter, value, "all"),
+    );
+    const nextContact =
+      contactFilter !== "all" && !availableContacts.includes(contactFilter)
+        ? "all"
+        : contactFilter;
+    if (nextContact !== contactFilter) {
+      setContactFilter("all");
+    }
+
+    resetWorkOrderFilterIfInvalid(companyFilter, value, nextContact);
+  };
+
+  const handleContactChange = (value: string) => {
+    setContactFilter(value);
+    resetWorkOrderFilterIfInvalid(companyFilter, areaFilter, value);
+  };
+
+  const filteredOrders = useMemo(() => {
+    let data = searchWorkOrders(orders, searchTerm);
+    data = filterWorkOrdersByWorkOrderNumber(data, workOrderFilter);
+    data = filterWorkOrdersByCompany(data, companyFilter);
+    data = filterWorkOrdersByArea(data, areaFilter);
+    data = filterWorkOrdersByContact(data, contactFilter);
+    data = filterWorkOrdersByStatus(data, statusFilter);
+    return data;
+  }, [
+    orders,
+    searchTerm,
+    workOrderFilter,
+    companyFilter,
+    areaFilter,
+    contactFilter,
+    statusFilter,
+  ]);
 
   const loadWorkOrderDetails = async (order: WorkOrderWithId) => {
     await analysisPricingService.fetchAnalysisPrices();
@@ -428,14 +593,27 @@ export function WorkOrders() {
           <CardTitle className="font-bold">Work Orders</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="flex flex-col md:flex-row gap-4 mb-6">
-            <SearchBar searchTerm={searchTerm} onSearchChange={setSearchTerm} />
-            <div className="flex gap-2">
-              <WorkOrdersFilters
-                statusFilter={statusFilter}
-                onStatusChange={setStatusFilter}
-              />
-            </div>
+          <div className="flex flex-col gap-4 mb-6">
+            <SearchBar
+              searchTerm={searchTerm}
+              onSearchChange={setSearchTerm}
+            />
+            <WorkOrdersFilters
+              workOrderFilter={workOrderFilter}
+              companyFilter={companyFilter}
+              areaFilter={areaFilter}
+              contactFilter={contactFilter}
+              statusFilter={statusFilter}
+              workOrderNumbers={workOrderNumbers}
+              companies={companies}
+              areas={areas}
+              contacts={contacts}
+              onWorkOrderChange={setWorkOrderFilter}
+              onCompanyChange={handleCompanyChange}
+              onAreaChange={handleAreaChange}
+              onContactChange={handleContactChange}
+              onStatusChange={setStatusFilter}
+            />
           </div>
 
           <WorkOrdersTable

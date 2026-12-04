@@ -10,11 +10,7 @@ import {
 } from "../ui/select";
 import { Filter } from "lucide-react";
 import { Customer } from "../../types/generateInvoices";
-import {
-  formatUsDateInputDisplay,
-  normalizeUsDateInput,
-  parseUsDateInputToIso,
-} from "../../utils/dateUtils";
+import { toIsoDateInputValue } from "../../utils/dateUtils";
 
 interface InvoiceFiltersProps {
   selectedCompanyId: number | null; // ✅ Changed from selectedCustomer (string)
@@ -63,34 +59,22 @@ export function InvoiceFilters({
       </div>
 
       <div className="space-y-2">
-        <Label>Date From</Label>
+        <Label htmlFor="invoice-date-from">Date From</Label>
         <Input
-          type="text"
-          inputMode="numeric"
-          placeholder="MM/DD/YYYY"
-          value={formatUsDateInputDisplay(dateFrom)}
-          onChange={(e) =>
-            onDateFromChange(
-              parseUsDateInputToIso(normalizeUsDateInput(e.target.value)),
-            )
-          }
-          className="cursor-pointer"
+          id="invoice-date-from"
+          type="date"
+          value={toIsoDateInputValue(dateFrom)}
+          onChange={(e) => onDateFromChange(e.target.value)}
         />
       </div>
 
       <div className="space-y-2">
-        <Label>Date To</Label>
+        <Label htmlFor="invoice-date-to">Date To</Label>
         <Input
-          type="text"
-          inputMode="numeric"
-          placeholder="MM/DD/YYYY"
-          value={formatUsDateInputDisplay(dateTo)}
-          onChange={(e) =>
-            onDateToChange(
-              parseUsDateInputToIso(normalizeUsDateInput(e.target.value)),
-            )
-          }
-          className="cursor-pointer"
+          id="invoice-date-to"
+          type="date"
+          value={toIsoDateInputValue(dateTo)}
+          onChange={(e) => onDateToChange(e.target.value)}
         />
       </div>
 

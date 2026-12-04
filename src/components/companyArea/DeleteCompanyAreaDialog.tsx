@@ -8,8 +8,10 @@ import {
 } from "../ui/dialog";
 import { Button } from "../ui/button";
 import { Trash2 } from "lucide-react";
-import { CompanyArea } from "../../services/companyAreaService";
-import { companyMasterService } from "../../services/companyMasterService";
+import {
+  CompanyArea,
+  companyAreaService,
+} from "../../services/companyAreaService";
 
 interface DeleteCompanyAreaDialogProps {
   open: boolean;
@@ -24,12 +26,6 @@ export function DeleteCompanyAreaDialog({
   companyArea,
   onConfirm,
 }: DeleteCompanyAreaDialogProps) {
-  // Helper to get company name
-  const getCompanyName = (companyId: number): string => {
-    const company = companyMasterService.getCompanyById(companyId);
-    return company ? company.company_name : `Company #${companyId}`;
-  };
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
@@ -37,8 +33,10 @@ export function DeleteCompanyAreaDialog({
           <DialogTitle>Delete Company Area</DialogTitle>
           <DialogDescription>
             Are you sure you want to delete "{companyArea?.area}" from{" "}
-            {companyArea && getCompanyName(companyArea.company_id)}? This action
-            cannot be undone.
+            {companyArea
+              ? companyAreaService.formatCompanyAreaCompanyDisplay(companyArea)
+              : "this company"}
+            ? This action cannot be undone.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>

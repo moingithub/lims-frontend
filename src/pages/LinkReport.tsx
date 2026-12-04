@@ -19,6 +19,7 @@ import { LinkReportTable } from "../components/linkReport/LinkReportTable";
 import { ReportFilesFilters } from "../components/linkReport/ReportFilesFilters";
 import { ReportTemplateDialog } from "../components/linkReport/ReportTemplateDialog";
 import { TagImageDialog } from "../components/sampleCheckIn/TagImageDialog";
+import { DeleteReportFileDialog } from "../components/linkReport/DeleteReportFileDialog";
 
 export function LinkReport() {
   const [searchTerm, setSearchTerm] = useState("");
@@ -38,11 +39,17 @@ export function LinkReport() {
   const [selectedTagImageFilename, setSelectedTagImageFilename] = useState<
     string | null
   >(null);
+  const [recordToDelete, setRecordToDelete] =
+    useState<ReportFileRecord | null>(null);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const loadRecords = useCallback(async () => {
     try {
       setIsLoading(true);
-      const data = await reportFilesService.fetchReportFiles();
+      const data = await reportFilesService.fetchReportFiles({
+        reportSent: false,
+      });
       setRecords(data);
     } catch (error) {
       toast.error(
@@ -251,6 +258,40 @@ export function LinkReport() {
     }
   };
 
+  const handleDeleteRequest = (record: ReportFileRecord) => {
+    setRecordToDelete(record);
+    setIsDeleteDialogOpen(true);
+  };
+
+  const confirmDelete = async () => {
+    if (!recordToDelete) return;
+    setIsDeleting(true);
+    try {
+      await reportFilesService.deleteSampleCheckin(
+        recordToDelete.sample_checkin_id,
+      );
+      setRecords((prev) =>
+        prev.filter(
+          (row) =>
+            row.sample_checkin_id !== recordToDelete.sample_checkin_id,
+        ),
+      );
+      toast.success(
+        `Deleted sample check-in ${recordToDelete.analysis_number}`,
+      );
+      setIsDeleteDialogOpen(false);
+      setRecordToDelete(null);
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Failed to delete sample check-in",
+      );
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
   const handleExportAll = () => {
     const csvContent = reportFilesService.exportToCSV(filteredRecords);
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
@@ -319,6 +360,7 @@ export function LinkReport() {
                 setSelectedTagImage(imageUrl);
                 setSelectedTagImageFilename(filename ?? null);
               }}
+              onDelete={handleDeleteRequest}
             />
           )}
 
@@ -349,6 +391,17 @@ export function LinkReport() {
             setSelectedTagImageFilename(null);
           }
         }}
+      />
+
+      <DeleteReportFileDialog
+        open={isDeleteDialogOpen}
+        onOpenChange={(open) => {
+          setIsDeleteDialogOpen(open);
+          if (!open) setRecordToDelete(null);
+        }}
+        record={recordToDelete}
+        isDeleting={isDeleting}
+        onConfirm={confirmDelete}
       />
     </div>
   );

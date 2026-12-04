@@ -8,9 +8,10 @@ import {
 } from "../ui/table";
 import { Button } from "../ui/button";
 import { Edit, Trash2 } from "lucide-react";
-import { Contact } from "../../services/contactsService";
-import { companyMasterService } from "../../services/companyMasterService";
-import { companyAreaService } from "../../services/companyAreaService";
+import {
+  Contact,
+  contactsService,
+} from "../../services/contactsService";
 import { ActiveBadge } from "../shared/ActiveBadge";
 
 interface ContactsTableProps {
@@ -24,26 +25,14 @@ export function ContactsTable({
   onEdit,
   onDelete,
 }: ContactsTableProps) {
-  // Helper to get company name by ID
-  const getCompanyName = (companyId: number): string => {
-    const company = companyMasterService.getCompanyById(companyId);
-    return company ? company.company_name : `Company #${companyId}`;
-  };
-
-  const getAreaLabel = (companyAreaId?: number | null): string => {
-    if (!companyAreaId) return "";
-    const area = companyAreaService.getCompanyAreaById(companyAreaId);
-    return area ? area.area : "";
-  };
-
   return (
     <div className="border rounded-lg overflow-hidden">
       <Table>
         <TableHeader>
           <TableRow>
             <TableHead>Company</TableHead>
-            <TableHead>Area</TableHead>
             <TableHead>Name</TableHead>
+            <TableHead>Area</TableHead>
             <TableHead>Phone</TableHead>
             <TableHead>Email</TableHead>
             <TableHead>Active</TableHead>
@@ -63,9 +52,13 @@ export function ContactsTable({
           ) : (
             contacts.map((contact) => (
               <TableRow key={contact.id}>
-                <TableCell>{getCompanyName(contact.company_id)}</TableCell>
-                <TableCell>{getAreaLabel(contact.company_area_id)}</TableCell>
+                <TableCell>
+                  {contactsService.formatContactCompanyDisplay(contact)}
+                </TableCell>
                 <TableCell>{contact.name}</TableCell>
+                <TableCell>
+                  {contact.area.trim() ? contact.area : "—"}
+                </TableCell>
                 <TableCell>{contact.phone}</TableCell>
                 <TableCell>{contact.email}</TableCell>
                 <TableCell>

@@ -28,10 +28,8 @@ export function CompanyArea() {
 
     const loadData = async () => {
       try {
-        const [, areas] = await Promise.all([
-          companyMasterService.fetchCompanies(),
-          companyAreaService.fetchCompanyAreas(),
-        ]);
+        await companyMasterService.fetchCompanies();
+        const areas = await companyAreaService.fetchCompanyAreas(true);
         if (isMounted) setCompanyAreas(areas);
       } catch (error) {
         const message =
@@ -110,26 +108,19 @@ export function CompanyArea() {
 
     if (editingArea) {
       try {
-        const updatedArea = await companyAreaService.updateCompanyArea(
-          editingArea.id,
-          {
-            id: editingArea.id,
-            company_id: formData.company_id,
-            area: formData.area,
-            description: formData.description,
-            gl_code: formData.gl_code,
-            pay_key: formData.pay_key,
-            po: formData.po,
-            authorized_by: formData.authorized_by,
-            cost_code: formData.cost_code,
-            active: formData.active,
-          },
-        );
-        const updatedAreas = companyAreas.map((ca) =>
-          ca.id === editingArea.id ? updatedArea : ca,
-        );
-        setCompanyAreas(updatedAreas);
-        companyAreaService.setCompanyAreas(updatedAreas);
+        await companyAreaService.updateCompanyArea(editingArea.id, {
+          id: editingArea.id,
+          company_id: formData.company_id,
+          area: formData.area,
+          description: formData.description,
+          gl_code: formData.gl_code,
+          pay_key: formData.pay_key,
+          po: formData.po,
+          authorized_by: formData.authorized_by,
+          cost_code: formData.cost_code,
+          active: formData.active,
+        });
+        setCompanyAreas(companyAreaService.getCompanyAreas());
         toast.success("Company area updated successfully");
       } catch (error) {
         const message =
@@ -141,7 +132,7 @@ export function CompanyArea() {
       }
     } else {
       try {
-        const newCompanyArea = await companyAreaService.addCompanyArea({
+        await companyAreaService.addCompanyArea({
           company_id: formData.company_id,
           area: formData.area,
           description: formData.description,
@@ -152,9 +143,7 @@ export function CompanyArea() {
           cost_code: formData.cost_code,
           active: formData.active,
         });
-        const updatedAreas = [...companyAreas, newCompanyArea];
-        setCompanyAreas(updatedAreas);
-        companyAreaService.setCompanyAreas(updatedAreas);
+        setCompanyAreas(companyAreaService.getCompanyAreas());
         toast.success("Company area added successfully");
       } catch (error) {
         const message =
@@ -179,11 +168,7 @@ export function CompanyArea() {
     if (deletingArea) {
       try {
         await companyAreaService.deleteCompanyArea(deletingArea.id);
-        const updatedAreas = companyAreas.filter(
-          (ca) => ca.id !== deletingArea.id,
-        );
-        setCompanyAreas(updatedAreas);
-        companyAreaService.setCompanyAreas(updatedAreas);
+        setCompanyAreas(companyAreaService.getCompanyAreas());
         toast.success("Company area deleted successfully");
         setIsDeleteDialogOpen(false);
         setDeletingArea(null);
@@ -198,11 +183,11 @@ export function CompanyArea() {
   };
 
   const handleToggleStatus = (id: number) => {
-    setCompanyAreas(
-      companyAreas.map((ca) =>
-        ca.id === id ? { ...ca, active: !ca.active } : ca,
-      ),
+    const updated = companyAreas.map((ca) =>
+      ca.id === id ? { ...ca, active: !ca.active } : ca,
     );
+    companyAreaService.setCompanyAreas(updated);
+    setCompanyAreas(companyAreaService.getCompanyAreas());
     const area = companyAreas.find((ca) => ca.id === id);
     if (area) {
       toast.success(

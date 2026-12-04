@@ -276,6 +276,7 @@ export type SampleCheckInApiRecord = {
   billing_reference_number?: string;
   scanned_tag_image?: string | null;
   tag_image?: string;
+  report_sent?: boolean;
 };
 
 const parseApiNumber = (value: unknown, fallback = 0): number => {
@@ -1886,6 +1887,21 @@ export const sampleCheckInService = {
     const responseData = (await response.json()) as SampleCheckInApiRecord;
     sampleCheckInApiCacheLoaded = false;
     return responseData;
+  },
+
+  deleteSampleCheckIn: async (id: number): Promise<void> => {
+    const response = await fetch(`${API_BASE_URL}/sample_checkin/${id}`, {
+      method: "DELETE",
+      headers: buildAuthHeaders(),
+    });
+
+    if (!response.ok) {
+      throw new Error(
+        await parseApiError(response, "Failed to delete sample check-in"),
+      );
+    }
+
+    sampleCheckInApiCacheLoaded = false;
   },
 
   /**

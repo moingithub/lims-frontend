@@ -21,6 +21,7 @@ export interface DashboardSample {
   work_order_number: string;
   analysis_position: number | null;
   created_by: number;
+  report_sent: boolean;
 }
 
 const getSampleRevenueEstimate = (
@@ -66,6 +67,7 @@ const mapSampleCheckInForDashboard = (
     work_order_number: record.work_order_number ?? "",
     analysis_position: analysisPosition,
     created_by: record.created_by ?? record.created_by_id ?? 0,
+    report_sent: Boolean(record.report_sent),
   };
 };
 
@@ -186,9 +188,106 @@ export interface PendingWorkOrder {
   cylinders: number;
   analysis_type: string;
   date_received: string;
-  hours_in_queue: number;
+  /** Whole days in queue (matches API pending_since when present). */
+  days_in_queue: number;
   created_by: number;
 }
+
+export type WorkOrderQueuePriority = "normal" | "attention" | "urgent";
+
+export type WorkOrderQueuePriorityFilter = "all" | WorkOrderQueuePriority;
+
+const WORK_ORDER_PRIORITY_STYLES: Record<
+  WorkOrderQueuePriority,
+  {
+    bg: string;
+    border: string;
+    text: string;
+    badge: string;
+    label: string;
+    filterActive: string;
+    filterInactive: string;
+  }
+> = {
+  normal: {
+    bg: "bg-green-50",
+    border: "border-green-200",
+    text: "text-green-700",
+    badge: "bg-green-100 text-green-800",
+    label: "Normal",
+    filterActive: "bg-green-100 text-green-900 border-green-400 ring-2 ring-green-400/50",
+    filterInactive:
+      "bg-green-50 text-green-800 border-green-200 hover:bg-green-100",
+  },
+  attention: {
+    bg: "bg-yellow-50",
+    border: "border-yellow-200",
+    text: "text-yellow-700",
+    badge: "bg-yellow-100 text-yellow-800",
+    label: "Attention",
+    filterActive:
+      "bg-yellow-100 text-yellow-900 border-yellow-400 ring-2 ring-yellow-400/50",
+    filterInactive:
+      "bg-yellow-50 text-yellow-800 border-yellow-200 hover:bg-yellow-100",
+  },
+  urgent: {
+    bg: "bg-red-50",
+    border: "border-red-200",
+    text: "text-red-700",
+    badge: "bg-red-100 text-red-800",
+    label: "Urgent",
+    filterActive: "bg-red-100 text-red-900 border-red-400 ring-2 ring-red-400/50",
+    filterInactive: "bg-red-50 text-red-800 border-red-200 hover:bg-red-100",
+  },
+};
+
+export const getWorkOrderDaysInQueue = (order: WorkOrderWithId): number => {
+  if (
+    order.pending_since != null &&
+    Number.isFinite(Number(order.pending_since))
+  ) {
+    return Math.max(0, Math.floor(Number(order.pending_since)));
+  }
+  const received = new Date(order.date);
+  if (Number.isNaN(received.getTime())) return 0;
+  return Math.max(
+    0,
+    Math.floor(
+      (Date.now() - received.getTime()) / (1000 * 60 * 60 * 24),
+    ),
+  );
+};
+
+const normalizeQueueDays = (daysInQueue: number | undefined | null): number => {
+  const parsed = Number(daysInQueue);
+  if (!Number.isFinite(parsed)) return 0;
+  return Math.max(0, Math.floor(parsed));
+};
+
+export const getWorkOrderQueuePriorityFromDays = (
+  daysInQueue: number,
+): WorkOrderQueuePriority => {
+  const days = normalizeQueueDays(daysInQueue);
+  if (days <= 3) return "normal";
+  if (days <= 7) return "attention";
+  return "urgent";
+};
+
+/** @deprecated Use {@link getWorkOrderQueuePriorityFromDays} with `days_in_queue`. */
+export const getWorkOrderQueuePriority = (
+  hoursInQueue: number,
+): WorkOrderQueuePriority =>
+  getWorkOrderQueuePriorityFromDays(
+    Math.max(0, Math.floor(hoursInQueue / 24)),
+  );
+
+export const matchesWorkOrderQueuePriorityFilter = (
+  daysInQueue: number,
+  filter: WorkOrderQueuePriorityFilter,
+): boolean => {
+  if (filter === "all") return true;
+  return getWorkOrderQueuePriorityFromDays(daysInQueue) === filter;
+};
 
 export interface CustomerData {
   id: number;
@@ -226,7 +325,7 @@ export const dashboardService = {
     ] = await Promise.allSettled([
       sampleCheckInService.fetchSampleCheckIns(force),
       cylinderCheckOutService.fetchCheckOutRecords(force),
-      workOrdersService.fetchWorkOrders(),
+      workOrdersService.fetchWorkOrders({ reportSent: false }),
       companyMasterService.fetchCompanies(force),
       analysisPricingService.fetchAnalysisPrices(force),
       mapAnalysisPositionService.fetchAnalysisPositions(),
@@ -411,13 +510,22 @@ export const dashboardService = {
   getPendingWorkOrders: (filters?: DashboardFilters): PendingWorkOrder[] => {
     const fromDate = parseFilterStartDate(filters?.dateFrom);
     const toDate = parseFilterEndDate(filters?.dateTo);
-    const analysisTypesByWorkOrder = buildAnalysisTypesByWorkOrder(
-      dashboardSamples,
-    );
+    const unsentSamples = dashboardSamples.filter((sample) => !sample.report_sent);
+    const analysisTypesByWorkOrder =
+      buildAnalysisTypesByWorkOrder(unsentSamples);
 
     let pendingOrders = dashboardWorkOrders.filter(
       (order) => order.status === "Pending" || order.status === "In Progress",
     );
+
+    const seenWorkOrderIds = new Set<string>();
+    pendingOrders = pendingOrders.filter((order) => {
+      const key = order.id?.trim();
+      if (!key) return true;
+      if (seenWorkOrderIds.has(key)) return false;
+      seenWorkOrderIds.add(key);
+      return true;
+    });
 
     if (fromDate || toDate) {
       pendingOrders = pendingOrders.filter((order) =>
@@ -460,22 +568,13 @@ export const dashboardService = {
                 order.cylinders.trim() !== "" &&
                 !Number.isNaN(Number(order.cylinders))
               ? Number(order.cylinders)
-              : dashboardSamples.filter(
+              : unsentSamples.filter(
                   (sample) => sample.work_order_number === order.id,
                 ).length;
 
         if (cylinders <= 0) return null;
 
-        const hoursInQueue =
-          order.pending_since != null
-            ? order.pending_since * 24
-            : (() => {
-                const dateReceived = new Date(order.date);
-                if (Number.isNaN(dateReceived.getTime())) return 0;
-                return Math.floor(
-                  (Date.now() - dateReceived.getTime()) / (1000 * 60 * 60),
-                );
-              })();
+        const daysInQueue = getWorkOrderDaysInQueue(order);
 
         return {
           id: order.api_id ?? 0,
@@ -484,12 +583,12 @@ export const dashboardService = {
           cylinders,
           analysis_type: analysisType,
           date_received: order.date,
-          hours_in_queue: hoursInQueue,
+          days_in_queue: normalizeQueueDays(daysInQueue),
           created_by: order.created_by,
         };
       })
       .filter((order): order is PendingWorkOrder => order !== null)
-      .sort((a, b) => b.hours_in_queue - a.hours_in_queue);
+      .sort((a, b) => b.days_in_queue - a.days_in_queue);
   },
 
   /**
@@ -586,17 +685,47 @@ export const dashboardService = {
     return dailyData;
   },
 
-  getPriorityColor: (hours: number): { bg: string; border: string; text: string; badge: string; label: string } => {
-    if (hours < 24) return { bg: "bg-green-50", border: "border-green-200", text: "text-green-700", badge: "bg-green-100 text-green-800", label: "Normal" };
-    if (hours < 48) return { bg: "bg-yellow-50", border: "border-yellow-200", text: "text-yellow-700", badge: "bg-yellow-100 text-yellow-800", label: "Attention" };
-    return { bg: "bg-red-50", border: "border-red-200", text: "text-red-700", badge: "bg-red-100 text-red-800", label: "Urgent" };
+  getPriorityColor: (
+    daysInQueue: number,
+  ): {
+    bg: string;
+    border: string;
+    text: string;
+    badge: string;
+    label: string;
+  } => {
+    const tier = getWorkOrderQueuePriorityFromDays(daysInQueue);
+    const styles = WORK_ORDER_PRIORITY_STYLES[tier];
+    return {
+      bg: styles.bg,
+      border: styles.border,
+      text: styles.text,
+      badge: styles.badge,
+      label: styles.label,
+    };
   },
 
-  formatQueueTime: (hours: number): string => {
-    if (hours < 24) return `${hours}h`;
-    const days = Math.floor(hours / 24);
-    const remainingHours = hours % 24;
-    return remainingHours > 0 ? `${days}d ${remainingHours}h` : `${days}d`;
+  getWorkOrderQueuePriorityFromDays,
+
+  getWorkOrderQueuePriority,
+
+  getWorkOrderPriorityFilterStyles: (): typeof WORK_ORDER_PRIORITY_STYLES =>
+    WORK_ORDER_PRIORITY_STYLES,
+
+  filterPendingWorkOrdersByPriority: (
+    orders: PendingWorkOrder[],
+    filter: WorkOrderQueuePriorityFilter,
+  ): PendingWorkOrder[] => {
+    if (filter === "all") return [...orders];
+    return orders.filter(
+      (order) =>
+        getWorkOrderQueuePriorityFromDays(order.days_in_queue) === filter,
+    );
+  },
+
+  formatQueueDays: (daysInQueue: number): string => {
+    const days = normalizeQueueDays(daysInQueue);
+    return days === 1 ? "1 day" : `${days} days`;
   },
 
   getAnalysisTypeFilterOptions: (): { value: string; label: string }[] => {

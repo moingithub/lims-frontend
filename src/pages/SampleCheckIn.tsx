@@ -10,6 +10,10 @@ import { Separator } from "../components/ui/separator";
 import { Plus, FileCheck, X, CheckCircle2, Camera, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { getCurrentDateUS, toIsoDateInputValue } from "../utils/dateUtils";
+import {
+  CHECK_IN_PRESSURE_UNIT,
+  normalizePressureForCheckIn,
+} from "../utils/pressureUnit";
 import { validateImageFileForOCRQuick } from "../utils/imageValidation";
 import { compressImageForOCR } from "../utils/imageCompression";
 import { Badge } from "../components/ui/badge";
@@ -153,7 +157,7 @@ export function SampleCheckIn({
   const [sampleType, setSampleType] = useState("spot");
   const [flowRate, setFlowRate] = useState("");
   const [pressure, setPressure] = useState("");
-  const [pressureUnit, setPressureUnit] = useState("PSIG");
+  const [pressureUnit, setPressureUnit] = useState(CHECK_IN_PRESSURE_UNIT);
   const [temperature, setTemperature] = useState("");
   const [fieldH2S, setFieldH2S] = useState("");
   const [costCode, setCostCode] = useState("");
@@ -527,10 +531,12 @@ export function SampleCheckIn({
     setMeterNumber(ocrData.meter_number || "");
     setSampleType(ocrData.sample_type || "spot");
     setFlowRate(ocrData.flow_rate || "");
-    setPressure(ocrData.pressure || "");
-    setPressureUnit(
-      ocrData.pressure_unit?.toUpperCase() === "PSIA" ? "PSIA" : "PSIG",
+    const normalizedPressure = normalizePressureForCheckIn(
+      ocrData.pressure || "",
+      ocrData.pressure_unit,
     );
+    setPressure(normalizedPressure.pressure);
+    setPressureUnit(normalizedPressure.pressure_unit);
     setTemperature(ocrData.temperature || "");
     setFieldH2S(ocrData.field_h2s != null ? String(ocrData.field_h2s) : "");
     setCylinderNumber(ocrData.cylinder_number || "");
@@ -789,6 +795,11 @@ export function SampleCheckIn({
     const areaId = companyAreaService.getAreaByName(area)?.id;
     const normalizedSampleType = sampleType === "spot" ? "Spot" : "Composite";
 
+    const normalizedPressure = normalizePressureForCheckIn(
+      pressure,
+      pressureUnit,
+    );
+
     const sharedCylinderFields: Partial<CheckedInCylinder> = {
       company_id: selectedCompanyId ?? 0,
       company_contact_id: selectedContactId ?? undefined,
@@ -806,8 +817,8 @@ export function SampleCheckIn({
       meter_number: meterNumber,
       sample_type: normalizedSampleType,
       flow_rate: flowRate,
-      pressure,
-      pressure_unit: pressureUnit,
+      pressure: normalizedPressure.pressure,
+      pressure_unit: normalizedPressure.pressure_unit,
       temperature,
       field_h2s: fieldH2S.trim() ? parseFloat(fieldH2S) : 0,
       cost_code: costCode,
@@ -1171,7 +1182,6 @@ export function SampleCheckIn({
               sampleType={sampleType}
               flowRate={flowRate}
               pressure={pressure}
-              pressureUnit={pressureUnit}
               temperature={temperature}
               fieldH2S={fieldH2S}
               costCode={costCode}
@@ -1188,7 +1198,6 @@ export function SampleCheckIn({
               onSampleTypeChange={setSampleType}
               onFlowRateChange={setFlowRate}
               onPressureChange={setPressure}
-              onPressureUnitChange={setPressureUnit}
               onTemperatureChange={setTemperature}
               onFieldH2SChange={setFieldH2S}
               onCostCodeChange={setCostCode}

@@ -7,10 +7,11 @@ import {
   TableRow,
 } from "../ui/table";
 import { Button } from "../ui/button";
-import { Badge } from "../ui/badge";
 import { Edit, Trash2, MapPin } from "lucide-react";
-import { CompanyArea } from "../../services/companyAreaService";
-import { companyMasterService } from "../../services/companyMasterService";
+import {
+  CompanyArea,
+  companyAreaService,
+} from "../../services/companyAreaService";
 
 interface CompanyAreaTableProps {
   companyAreas: CompanyArea[];
@@ -25,14 +26,6 @@ export function CompanyAreaTable({
   onDelete,
   onToggleStatus,
 }: CompanyAreaTableProps) {
-  // Helper to get company name and code by ID
-  const getCompanyDisplay = (companyId: number): string => {
-    const company = companyMasterService.getCompanyById(companyId);
-    return company
-      ? `${company.company_name} (${company.company_code})`
-      : `Company #${companyId}`;
-  };
-
   return (
     <Table>
       <TableHeader>
@@ -52,7 +45,9 @@ export function CompanyAreaTable({
       <TableBody>
         {companyAreas.map((companyArea) => (
           <TableRow key={companyArea.id}>
-            <TableCell>{getCompanyDisplay(companyArea.company_id)}</TableCell>
+            <TableCell>
+              {companyAreaService.formatCompanyAreaCompanyDisplay(companyArea)}
+            </TableCell>
             <TableCell>
               <div className="flex items-center gap-2">
                 <MapPin className="w-4 h-4 text-muted-foreground" />

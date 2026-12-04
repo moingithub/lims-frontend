@@ -23,6 +23,7 @@ export interface AnalysisReport {
   well_name: string;
   meter_number: string;
   status: string;
+  report_sent: boolean;
   created_by: number;
   tag_image: string;
   scanned_tag_image?: string | null;
@@ -200,6 +201,7 @@ const mapSampleCheckInToReport = (
     well_name: record.well_name ?? "",
     meter_number: record.meter_number ?? "",
     status: record.status ?? "",
+    report_sent: Boolean(record.report_sent),
     created_by: record.created_by ?? record.created_by_id ?? 0,
     tag_image: record.tag_image ?? "",
     scanned_tag_image: record.scanned_tag_image ?? record.tag_image ?? null,
@@ -400,12 +402,41 @@ export const analysisReportsService = {
     );
   },
 
-  filterByStatus: (
+  filterByReportSent: (
     reports: AnalysisReport[],
-    status: string,
+    filter: string,
   ): AnalysisReport[] => {
-    if (status === "all") return reports;
-    return reports.filter((report) => report.status === status);
+    if (filter === "all") return reports;
+    if (filter === "sent") {
+      return reports.filter((report) => report.report_sent);
+    }
+    if (filter === "not_sent") {
+      return reports.filter((report) => !report.report_sent);
+    }
+    return reports;
+  },
+
+  updateReportSent: async (
+    sampleCheckinId: number,
+    reportSent: boolean,
+  ): Promise<void> => {
+    const response = await fetch(
+      `${API_BASE_URL}/report_files/${sampleCheckinId}/report_sent`,
+      {
+        method: "PATCH",
+        headers: buildAuthHeaders(),
+        body: JSON.stringify({ report_sent: reportSent }),
+      },
+    );
+
+    if (!response.ok) {
+      throw new Error(
+        await parseApiError(
+          response,
+          "Failed to update sent-to-customer status",
+        ),
+      );
+    }
   },
 
   filterByCustomer: (
@@ -442,10 +473,6 @@ export const analysisReportsService = {
     );
   },
 
-  getUniqueStatuses: (reports: AnalysisReport[]): string[] => {
-    return Array.from(new Set(reports.map((report) => report.status))).sort();
-  },
-
   getUniqueCustomers: (reports: AnalysisReport[]): string[] => {
     return Array.from(new Set(reports.map((report) => report.customer))).sort();
   },
@@ -480,21 +507,6 @@ export const analysisReportsService = {
     ).sort();
   },
 
-  getStatusBadgeVariant: (status: string): string => {
-    switch (status) {
-      case "Completed":
-        return "bg-green-100 text-green-800";
-      case "In Progress":
-        return "bg-yellow-100 text-yellow-800";
-      case "Pending":
-        return "bg-gray-100 text-gray-800";
-      case "Invoiced":
-        return "bg-blue-100 text-blue-800";
-      default:
-        return "bg-gray-100 text-gray-800";
-    }
-  },
-
   exportToCSV: (reports: AnalysisReport[]): string => {
     const headers = [
       "Work Order #",
@@ -505,7 +517,7 @@ export const analysisReportsService = {
       "Cylinder #",
       "Well/Facility",
       "Meter #",
-      "Status",
+      "Sent to customer",
     ];
     const rows = reports.map((report) => [
       report.work_order_number,
@@ -516,7 +528,7 @@ export const analysisReportsService = {
       report.cylinder_number,
       report.well_name,
       report.meter_number,
-      report.status,
+      report.report_sent ? "Yes" : "No",
     ]);
 
     const csvContent = [

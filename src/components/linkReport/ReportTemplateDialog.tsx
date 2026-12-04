@@ -40,6 +40,10 @@ const REPORT_TEMPLATES = [
     label: "GA 2261 EOG C9+ Report Release 1.0",
     fileName: "GA 2261 EOG C9+ Report Release 1.0.xlsx",
   },
+  {
+    label: "NGL 2177 C6+ Report Release 2.0",
+    fileName: "NGL 2177 C6+ Report Release 2.0.xlsx",
+  },
 ];
 
 const DEFAULT_REPORT_TEMPLATE = REPORT_TEMPLATES[0].fileName;
@@ -258,7 +262,9 @@ export function ReportTemplateDialog({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="report-effective-start">Effective Start Date</Label>
+              <Label htmlFor="report-effective-start">
+                Effective Start Date
+              </Label>
               <Input
                 id="report-effective-start"
                 type="date"
