@@ -16,7 +16,7 @@ import { SearchBar } from "../components/shared/SearchBar";
 import { AnalysisReportsTable } from "../components/analysisReports/AnalysisReportsTable";
 import { AnalysisReportsFilters } from "../components/analysisReports/AnalysisReportsFilters";
 import { companyMasterService } from "../services/companyMasterService";
-import { linkReportService } from "../services/linkReportService";
+import { reportFilesService } from "../services/reportFilesService";
 
 export function AnalysisReports() {
   const [searchTerm, setSearchTerm] = useState("");
@@ -24,6 +24,15 @@ export function AnalysisReports() {
   const [updatingReportSentIds, setUpdatingReportSentIds] = useState<
     Set<number>
   >(() => new Set());
+  const [uploadingReportIds, setUploadingReportIds] = useState<Set<number>>(
+    () => new Set(),
+  );
+  const [downloadingReportIds, setDownloadingReportIds] = useState<Set<number>>(
+    () => new Set(),
+  );
+  const [deletingReportIds, setDeletingReportIds] = useState<Set<number>>(
+    () => new Set(),
+  );
   const [customerFilter, setCustomerFilter] = useState("all");
   const [meterNumberFilter, setMeterNumberFilter] = useState("all");
   const [wellNameFilter, setWellNameFilter] = useState("all");
@@ -225,16 +234,109 @@ export function AnalysisReports() {
     }
   };
 
-  const handleDownload = async (report: AnalysisReport) => {
+  const handleUploadCustomerReport = async (
+    report: AnalysisReport,
+    file: File,
+  ) => {
+    const id = report.sample_checkin_id;
+    setUploadingReportIds((ids) => new Set(ids).add(id));
     try {
-      await linkReportService.downloadAnalysisReport(
-        report.sample_checkin_id,
-        `Analysis-${report.analysis_number}.xlsx`,
+      const result = await reportFilesService.uploadCustomerReport(id, file);
+      setAnalysisData((rows) =>
+        rows.map((row) =>
+          row.sample_checkin_id === id
+            ? {
+                ...row,
+                customer_report_stored_file_name: result.stored_file_name,
+                customer_report_original_file_name: result.original_file_name,
+                customer_report_uploaded_at: result.uploaded_at,
+              }
+            : row,
+        ),
+      );
+      toast.success(
+        `Customer report uploaded: ${result.original_file_name}`,
       );
     } catch (error) {
       toast.error(
-        error instanceof Error ? error.message : "Failed to download report",
+        error instanceof Error
+          ? error.message
+          : "Failed to upload customer report",
       );
+    } finally {
+      setUploadingReportIds((ids) => {
+        const next = new Set(ids);
+        next.delete(id);
+        return next;
+      });
+    }
+  };
+
+  const clearCustomerReportFields = (id: number) => {
+    setAnalysisData((rows) =>
+      rows.map((row) =>
+        row.sample_checkin_id === id
+          ? {
+              ...row,
+              customer_report_stored_file_name: null,
+              customer_report_original_file_name: null,
+              customer_report_uploaded_at: null,
+              customer_report_uploaded_by_id: null,
+            }
+          : row,
+      ),
+    );
+  };
+
+  const handleDeleteCustomerReport = async (report: AnalysisReport) => {
+    const fileName =
+      report.customer_report_original_file_name?.trim() || "customer report";
+    const confirmed = window.confirm(
+      `Delete uploaded customer report "${fileName}"? This cannot be undone.`,
+    );
+    if (!confirmed) return;
+
+    const id = report.sample_checkin_id;
+    setDeletingReportIds((ids) => new Set(ids).add(id));
+    try {
+      await reportFilesService.deleteCustomerReport(id);
+      clearCustomerReportFields(id);
+      toast.success("Customer report deleted");
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Failed to delete customer report",
+      );
+    } finally {
+      setDeletingReportIds((ids) => {
+        const next = new Set(ids);
+        next.delete(id);
+        return next;
+      });
+    }
+  };
+
+  const handleDownloadCustomerReport = async (report: AnalysisReport) => {
+    const id = report.sample_checkin_id;
+    setDownloadingReportIds((ids) => new Set(ids).add(id));
+    try {
+      const fallbackName =
+        report.customer_report_original_file_name?.trim() ||
+        `Analysis-${report.analysis_number}.xlsx`;
+      await reportFilesService.downloadCustomerReport(id, fallbackName);
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Failed to download customer report",
+      );
+    } finally {
+      setDownloadingReportIds((ids) => {
+        const next = new Set(ids);
+        next.delete(id);
+        return next;
+      });
     }
   };
 
@@ -300,7 +402,12 @@ export function AnalysisReports() {
             <AnalysisReportsTable
               reports={filteredData}
               updatingReportSentIds={updatingReportSentIds}
-              onDownload={handleDownload}
+              uploadingReportIds={uploadingReportIds}
+              downloadingReportIds={downloadingReportIds}
+              deletingReportIds={deletingReportIds}
+              onUploadCustomerReport={handleUploadCustomerReport}
+              onDownloadCustomerReport={handleDownloadCustomerReport}
+              onDeleteCustomerReport={handleDeleteCustomerReport}
               onReportSentChange={handleReportSentChange}
             />
           )}

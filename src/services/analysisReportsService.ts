@@ -29,6 +29,14 @@ export interface AnalysisReport {
   scanned_tag_image?: string | null;
   import_machine_report_id?: number | null;
   import_id?: string | null;
+  customer_report_stored_file_name?: string | null;
+  customer_report_original_file_name?: string | null;
+  customer_report_uploaded_at?: string | null;
+  customer_report_uploaded_by_id?: number | null;
+}
+
+export function hasCustomerReportUploaded(report: AnalysisReport): boolean {
+  return Boolean(report.customer_report_stored_file_name?.trim());
 }
 
 export interface GasAnalysisComponentRow {
@@ -208,6 +216,13 @@ const mapSampleCheckInToReport = (
     import_machine_report_id:
       analysisPosition?.import_machine_report_id ?? null,
     import_id: analysisPosition?.import_id ?? null,
+    customer_report_stored_file_name:
+      record.customer_report_stored_file_name?.trim() || null,
+    customer_report_original_file_name:
+      record.customer_report_original_file_name?.trim() || null,
+    customer_report_uploaded_at: record.customer_report_uploaded_at ?? null,
+    customer_report_uploaded_by_id:
+      record.customer_report_uploaded_by_id ?? null,
   };
 };
 

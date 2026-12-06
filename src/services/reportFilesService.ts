@@ -609,4 +609,72 @@ export const reportFilesService = {
 
     return [headers.join(","), ...rows.map((row) => row.join(","))].join("\n");
   },
+
+  uploadCustomerReport: async (
+    sampleCheckinId: number,
+    file: File,
+  ): Promise<{
+    sample_checkin_id: number;
+    stored_file_name: string;
+    original_file_name: string;
+    uploaded_at: string;
+    path: string;
+  }> => {
+    const formData = new FormData();
+    formData.append("file", file);
+
+    const response = await fetch(
+      `${API_BASE_URL}/report_files/${sampleCheckinId}/customer_report/upload`,
+      {
+        method: "POST",
+        headers: buildAuthHeaders(),
+        body: formData,
+      },
+    );
+
+    if (!response.ok) {
+      throw new Error(
+        await parseApiError(response, "Failed to upload customer report"),
+      );
+    }
+
+    return response.json();
+  },
+
+  downloadCustomerReport: async (
+    sampleCheckinId: number,
+    fallbackFileName: string,
+  ): Promise<void> => {
+    const response = await fetch(
+      `${API_BASE_URL}/report_files/${sampleCheckinId}/customer_report/download`,
+      {
+        method: "GET",
+        headers: buildAuthHeaders(),
+      },
+    );
+
+    if (!response.ok) {
+      throw new Error(
+        await parseApiError(response, "Failed to download customer report"),
+      );
+    }
+
+    await downloadFileFromResponse(response, fallbackFileName);
+  },
+
+  deleteCustomerReport: async (sampleCheckinId: number): Promise<void> => {
+    const response = await fetch(
+      `${API_BASE_URL}/report_files/${sampleCheckinId}/customer_report`,
+      {
+        method: "DELETE",
+        headers: buildAuthHeaders(),
+      },
+    );
+
+    if (!response.ok) {
+      throw new Error(
+        await parseApiError(response, "Failed to delete customer report"),
+      );
+    }
+  },
 };

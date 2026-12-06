@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import {
   Table,
   TableBody,
@@ -8,25 +9,63 @@ import {
 } from "../ui/table";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
-import { Download, Eye } from "lucide-react";
-import { AnalysisReport } from "../../services/analysisReportsService";
+import { Download, Loader2, Trash2, Upload } from "lucide-react";
+import {
+  AnalysisReport,
+  hasCustomerReportUploaded,
+} from "../../services/analysisReportsService";
 import { resolveDisplayDate } from "../../utils/dateUtils";
 
 interface AnalysisReportsTableProps {
   reports: AnalysisReport[];
   updatingReportSentIds: ReadonlySet<number>;
-  onDownload: (report: AnalysisReport) => void;
+  uploadingReportIds: ReadonlySet<number>;
+  downloadingReportIds: ReadonlySet<number>;
+  deletingReportIds: ReadonlySet<number>;
+  onUploadCustomerReport: (report: AnalysisReport, file: File) => void;
+  onDownloadCustomerReport: (report: AnalysisReport) => void;
+  onDeleteCustomerReport: (report: AnalysisReport) => void;
   onReportSentChange: (report: AnalysisReport, reportSent: boolean) => void;
 }
 
 export function AnalysisReportsTable({
   reports,
   updatingReportSentIds,
-  onDownload,
+  uploadingReportIds,
+  downloadingReportIds,
+  deletingReportIds,
+  onUploadCustomerReport,
+  onDownloadCustomerReport,
+  onDeleteCustomerReport,
   onReportSentChange,
 }: AnalysisReportsTableProps) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const uploadTargetRef = useRef<AnalysisReport | null>(null);
+
+  const handleUploadClick = (report: AnalysisReport) => {
+    uploadTargetRef.current = report;
+    fileInputRef.current?.click();
+  };
+
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    const report = uploadTargetRef.current;
+    if (file && report) {
+      onUploadCustomerReport(report, file);
+    }
+    event.target.value = "";
+    uploadTargetRef.current = null;
+  };
+
   return (
     <div className="border rounded-lg overflow-hidden">
+      <input
+        ref={fileInputRef}
+        type="file"
+        className="hidden"
+        accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+        onChange={handleFileChange}
+      />
       <Table>
         <TableHeader>
           <TableRow>
@@ -55,6 +94,11 @@ export function AnalysisReportsTable({
             reports.map((report) => {
               const rowId = report.sample_checkin_id;
               const isUpdating = updatingReportSentIds.has(rowId);
+              const isUploading = uploadingReportIds.has(rowId);
+              const isDownloading = downloadingReportIds.has(rowId);
+              const isDeleting = deletingReportIds.has(rowId);
+              const rowBusy = isUploading || isDownloading || isDeleting;
+              const canDownloadCustomerReport = hasCustomerReportUploaded(report);
 
               return (
                 <TableRow key={report.id}>
@@ -79,24 +123,59 @@ export function AnalysisReportsTable({
                     />
                   </TableCell>
                   <TableCell className="text-right">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => onDownload(report)}
-                      disabled={!report.import_machine_report_id}
-                      title="Download uploaded report"
-                    >
-                      <Download className="w-4 h-4 text-green-600" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      disabled
-                      title="View report (unavailable)"
-                      aria-disabled="true"
-                    >
-                      <Eye className="w-4 h-4 text-muted-foreground" />
-                    </Button>
+                    <div className="flex justify-end gap-1">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleUploadClick(report)}
+                        disabled={rowBusy}
+                        title="Upload customer report"
+                      >
+                        {isUploading ? (
+                          <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
+                        ) : (
+                          <Upload className="w-4 h-4 text-blue-600" />
+                        )}
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => onDownloadCustomerReport(report)}
+                        disabled={!canDownloadCustomerReport || rowBusy}
+                        title={
+                          canDownloadCustomerReport
+                            ? "Download customer report"
+                            : "Upload a customer report first"
+                        }
+                      >
+                        {isDownloading ? (
+                          <Loader2 className="w-4 h-4 animate-spin text-green-600" />
+                        ) : (
+                          <Download
+                            className={`w-4 h-4 ${canDownloadCustomerReport ? "text-green-600" : "text-gray-400"}`}
+                          />
+                        )}
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => onDeleteCustomerReport(report)}
+                        disabled={!canDownloadCustomerReport || rowBusy}
+                        title={
+                          canDownloadCustomerReport
+                            ? "Delete customer report"
+                            : "No customer report to delete"
+                        }
+                      >
+                        {isDeleting ? (
+                          <Loader2 className="w-4 h-4 animate-spin text-red-600" />
+                        ) : (
+                          <Trash2
+                            className={`w-4 h-4 ${canDownloadCustomerReport ? "text-red-600" : "text-gray-400"}`}
+                          />
+                        )}
+                      </Button>
+                    </div>
                   </TableCell>
                 </TableRow>
               );

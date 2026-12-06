@@ -277,6 +277,10 @@ export type SampleCheckInApiRecord = {
   scanned_tag_image?: string | null;
   tag_image?: string;
   report_sent?: boolean;
+  customer_report_stored_file_name?: string | null;
+  customer_report_original_file_name?: string | null;
+  customer_report_uploaded_at?: string | null;
+  customer_report_uploaded_by_id?: number | null;
 };
 
 const parseApiNumber = (value: unknown, fallback = 0): number => {
