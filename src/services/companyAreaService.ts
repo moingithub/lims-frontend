@@ -302,10 +302,21 @@ export const companyAreaService = {
     );
   },
 
-  // Get company area by area name
+  // Get company area by area name (first match — prefer getAreaByNameForCompany)
   getAreaByName: (areaName: string): CompanyArea | undefined => {
     return companyAreasCache.find(
       (area) => area.area.toLowerCase() === areaName.toLowerCase(),
+    );
+  },
+
+  getAreaByNameForCompany: (
+    areaName: string,
+    companyId: number,
+  ): CompanyArea | undefined => {
+    return companyAreasCache.find(
+      (area) =>
+        area.company_id === companyId &&
+        area.area.toLowerCase() === areaName.toLowerCase(),
     );
   },
 

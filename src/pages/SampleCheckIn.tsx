@@ -32,7 +32,10 @@ import {
   companyAreaService,
   CompanyArea,
 } from "../services/companyAreaService";
-import { cylinderMasterService } from "../services/cylinderMasterService";
+import {
+  cylinderMasterService,
+  type Cylinder,
+} from "../services/cylinderMasterService";
 import { cylinderCheckOutService } from "../services/cylinderCheckOutService";
 import { CompanyMasterFormData } from "../components/companyMaster/CompanyMasterForm";
 import { CompanyContactSelector } from "../components/sampleCheckIn/CompanyContactSelector";
@@ -50,6 +53,7 @@ import {
 import { AddCompanyMasterDialog } from "../components/companyMaster/AddCompanyMasterDialog";
 import { AddContactDialog } from "../components/contacts/AddContactDialog";
 import { WorkOrderReportDialog } from "../components/sampleCheckIn/WorkOrderReportDialog";
+import { CheckInCompanyMismatchDialog } from "../components/sampleCheckIn/CheckInCompanyMismatchDialog";
 import { ContactFormData } from "../components/contacts/ContactForm";
 
 // Use the CheckedInSample interface from the service instead of duplicating
@@ -84,6 +88,12 @@ export function SampleCheckIn({
   const [isWorkOrderDialogOpen, setIsWorkOrderDialogOpen] = useState(false);
   const [isImageDialogOpen, setIsImageDialogOpen] = useState(false);
   const [isCameraDialogOpen, setIsCameraDialogOpen] = useState(false);
+  const [checkoutMismatchDialog, setCheckoutMismatchDialog] = useState<{
+    checkoutCompanyName: string;
+    checkInCompanyName: string;
+    matchedCylinder: Cylinder;
+    normalizedCylinderNumber: string;
+  } | null>(null);
 
   // Company Master form data
   const [companyFormData, setCompanyFormData] = useState<CompanyMasterFormData>(
@@ -152,6 +162,7 @@ export function SampleCheckIn({
   const [producer, setProducer] = useState("");
   const [company, setCompany] = useState("");
   const [area, setArea] = useState("NA");
+  const [selectedAreaId, setSelectedAreaId] = useState<number | null>(null);
   const [wellName, setWellName] = useState("");
   const [meterNumber, setMeterNumber] = useState("");
   const [sampleType, setSampleType] = useState("spot");
@@ -308,7 +319,13 @@ export function SampleCheckIn({
 
   const ensureNextAnalysisSequence = async (): Promise<number> => {
     try {
-      const nextSequence = await sampleCheckInService.getNextAnalysisSequence();
+      const pendingNumbers = checkedInCylinders.map(
+        (sample) => sample.analysis_number,
+      );
+      const nextSequence = await sampleCheckInService.getNextAnalysisSequence(
+        undefined,
+        pendingNumbers,
+      );
       const resolved = Math.max(analysisCounter, nextSequence);
       if (resolved !== analysisCounter) {
         setAnalysisCounter(resolved);
@@ -325,8 +342,10 @@ export function SampleCheckIn({
       setCustomerCode(code);
       setCustomerName(company.company_name);
       setCurrentCustomer(company.company_name);
-      setSelectedContact(""); // Reset contact when customer changes
+      setSelectedContact("");
+      setSelectedContactId(null);
       setSelectedCompanyId(company.id);
+      setSelectedAreaId(null);
       setArea("NA");
       setCostCode("");
     }
@@ -339,33 +358,85 @@ export function SampleCheckIn({
 
   const handleContactSelect = (contactIdString: string) => {
     setSelectedContact(contactIdString);
-    const contactId = parseInt(contactIdString);
+    const contactId = parseInt(contactIdString, 10);
     setSelectedContactId(contactId);
 
-    // Auto-select Area based on the contact's company_area_id, if available
     const contact = contacts.find((c) => c.id === contactId);
-    if (contact && contact.company_area_id != null) {
+    if (
+      contact?.company_area_id != null &&
+      selectedCompanyId != null &&
+      contact.company_id === selectedCompanyId
+    ) {
       const linkedArea = companyAreas.find(
         (areaItem) =>
-          areaItem.id === contact.company_area_id && areaItem.active,
+          areaItem.id === contact.company_area_id &&
+          areaItem.company_id === selectedCompanyId &&
+          areaItem.active,
       );
       if (linkedArea) {
+        setSelectedAreaId(linkedArea.id);
         setArea(linkedArea.area);
         setCostCode(linkedArea.cost_code);
+        return;
       }
     }
   };
 
-  const handleAreaSelect = (areaName: string) => {
-    setArea(areaName);
+  const handleAreaSelect = (value: string) => {
+    if (value === "NA" || !selectedCompanyId) {
+      setSelectedAreaId(null);
+      setArea("NA");
+      setCostCode("");
+      return;
+    }
 
+    const parsedId = Number.parseInt(value, 10);
     const selectedArea = companyAreas.find(
       (areaItem) =>
-        areaItem.area === areaName &&
+        areaItem.id === parsedId &&
         areaItem.company_id === selectedCompanyId &&
         areaItem.active,
     );
-    setCostCode(selectedArea?.cost_code ?? "");
+
+    if (!selectedArea) {
+      setSelectedAreaId(null);
+      setArea("NA");
+      setCostCode("");
+      return;
+    }
+
+    setSelectedAreaId(selectedArea.id);
+    setArea(selectedArea.area);
+    setCostCode(selectedArea.cost_code ?? "");
+  };
+
+  const validateCompanyContactAreaSelection = (): string | null => {
+    if (!selectedCompanyId) {
+      return "Please select a company";
+    }
+    if (!selectedContactId) {
+      return "Please select a contact";
+    }
+
+    const contact = contacts.find((c) => c.id === selectedContactId);
+    if (!contact || contact.company_id !== selectedCompanyId) {
+      return "Selected contact does not belong to the selected company.";
+    }
+
+    if (selectedAreaId == null) {
+      return null;
+    }
+
+    const areaRecord = companyAreaService.getCompanyAreaById(selectedAreaId);
+    if (!areaRecord || areaRecord.company_id !== selectedCompanyId) {
+      return "Selected area does not belong to the selected company.";
+    }
+
+    if (contact.company_id !== areaRecord.company_id) {
+      return "Selected area does not belong to the selected company.";
+    }
+
+    return null;
   };
 
   const handleAddCompanyConfirm = () => {
@@ -693,6 +764,101 @@ export function SampleCheckIn({
     </div>
   );
 
+  const appendCylinderToCheckInList = async (
+    matchedCylinder: Cylinder | undefined,
+    normalizedCylinderNumber: string,
+  ) => {
+    const areaId = selectedAreaId;
+    const normalizedSampleType = sampleType === "spot" ? "Spot" : "Composite";
+
+    const normalizedPressure = normalizePressureForCheckIn(
+      pressure,
+      pressureUnit,
+    );
+
+    const sharedCylinderFields: Partial<CheckedInCylinder> = {
+      company_id: selectedCompanyId ?? 0,
+      company_contact_id: selectedContactId ?? undefined,
+      area_id: areaId,
+      customer_cylinder: customerCylinder,
+      sampled_by_lab: sampledByNatty,
+      cylinder_id: matchedCylinder?.id ?? null,
+      area,
+      customer_owned_cylinder: customerCylinder,
+      cylinder_number: normalizedCylinderNumber,
+      date: date || getCurrentDateUS(),
+      producer,
+      sampled_by_natty: sampledByNatty,
+      well_name: wellName,
+      meter_number: meterNumber,
+      sample_type: normalizedSampleType,
+      flow_rate: flowRate,
+      pressure: normalizedPressure.pressure,
+      pressure_unit: normalizedPressure.pressure_unit,
+      temperature,
+      field_h2s: fieldH2S.trim() ? parseFloat(fieldH2S) : 0,
+      cost_code: costCode,
+      sample_date: sampleDate,
+      amb_temp: ambTemp,
+      sample_time: sampleTime,
+      sampled_by: sampledBy,
+      remarks,
+      check_in_type: checkInType,
+      checkin_type: checkInType,
+      check_in_time: new Date().toLocaleString("en-US"),
+      rushed: rushed,
+      tag_image: uploadedTagImageFilename || "",
+      scanned_tag_image: uploadedTagImagePath || null,
+      work_order_number: "",
+      status: "Pending",
+    };
+
+    const nextSequenceStart = await ensureNextAnalysisSequence();
+    let nextSequence = nextSequenceStart;
+    const newRows: CheckedInCylinder[] = [];
+
+    for (const type of selectedAnalysisTypes) {
+      const generatedAnalysisNumber =
+        sampleCheckInService.generateAnalysisNumber(nextSequence);
+      nextSequence += 1;
+
+      const analysisTypeId =
+        analysisPricingService.getAnalysisPriceByCode(type)?.id;
+
+      const savedCylinder = sampleCheckInService.saveCheckIn(
+        selectedCompanyId!,
+        selectedContactId!,
+        {
+          ...sharedCylinderFields,
+          analysis_type_id: analysisTypeId,
+          analysis_number: generatedAnalysisNumber,
+          analysis_type: type,
+        },
+        1,
+      );
+      newRows.push(savedCylinder);
+    }
+
+    setCheckedInCylinders([...checkedInCylinders, ...newRows]);
+    setAnalysisCounter(nextSequence);
+
+    toast.success(
+      newRows.length === 1
+        ? "Sample added to check-in list"
+        : `${newRows.length} samples added to check-in list`,
+    );
+
+    clearForm();
+  };
+
+  const handleCheckoutMismatchConfirm = () => {
+    if (!checkoutMismatchDialog) return;
+    const { matchedCylinder, normalizedCylinderNumber } =
+      checkoutMismatchDialog;
+    setCheckoutMismatchDialog(null);
+    void appendCylinderToCheckInList(matchedCylinder, normalizedCylinderNumber);
+  };
+
   const handleAddCylinder = async () => {
     if (!cylinderNumber) {
       toast.error("Please enter or scan a cylinder number first");
@@ -706,6 +872,12 @@ export function SampleCheckIn({
 
     if (selectedAnalysisTypes.length === 0) {
       toast.error("Select at least one analysis type");
+      return;
+    }
+
+    const companyContactAreaError = validateCompanyContactAreaSelection();
+    if (companyContactAreaError) {
+      toast.error(companyContactAreaError);
       return;
     }
 
@@ -769,16 +941,21 @@ export function SampleCheckIn({
             selectedCompanyId &&
             checkoutRecord.company_id !== selectedCompanyId
           ) {
-            const expectedCompany = companies.find(
-              (company) => company.id === checkoutRecord.company_id,
-            )?.company_name;
-            const selectedCompany = companies.find(
-              (company) => company.id === selectedCompanyId,
-            )?.company_name;
-            toast.error(
-              `Invalid Check-In: Cylinder is checked out to ${expectedCompany ?? "another company"}. Please select ${expectedCompany ?? "the correct company"} before checking it in.`,
-              { duration: 5000 },
-            );
+            const checkoutCompanyName =
+              companies.find(
+                (company) => company.id === checkoutRecord.company_id,
+              )?.company_name ?? "another company";
+            const checkInCompanyName =
+              companies.find((company) => company.id === selectedCompanyId)
+                ?.company_name ||
+              customerName.trim() ||
+              "the selected company";
+            setCheckoutMismatchDialog({
+              checkoutCompanyName,
+              checkInCompanyName,
+              matchedCylinder: cylinder,
+              normalizedCylinderNumber,
+            });
             return;
           }
         } catch (error) {
@@ -790,88 +967,12 @@ export function SampleCheckIn({
           return;
         }
       }
+
+      await appendCylinderToCheckInList(cylinder, normalizedCylinderNumber);
+      return;
     }
 
-    const areaId = companyAreaService.getAreaByName(area)?.id;
-    const normalizedSampleType = sampleType === "spot" ? "Spot" : "Composite";
-
-    const normalizedPressure = normalizePressureForCheckIn(
-      pressure,
-      pressureUnit,
-    );
-
-    const sharedCylinderFields: Partial<CheckedInCylinder> = {
-      company_id: selectedCompanyId ?? 0,
-      company_contact_id: selectedContactId ?? undefined,
-      area_id: areaId,
-      customer_cylinder: customerCylinder,
-      sampled_by_lab: sampledByNatty,
-      cylinder_id: matchedCylinder?.id ?? null,
-      area,
-      customer_owned_cylinder: customerCylinder,
-      cylinder_number: normalizedCylinderNumber,
-      date: date || getCurrentDateUS(),
-      producer,
-      sampled_by_natty: sampledByNatty,
-      well_name: wellName,
-      meter_number: meterNumber,
-      sample_type: normalizedSampleType,
-      flow_rate: flowRate,
-      pressure: normalizedPressure.pressure,
-      pressure_unit: normalizedPressure.pressure_unit,
-      temperature,
-      field_h2s: fieldH2S.trim() ? parseFloat(fieldH2S) : 0,
-      cost_code: costCode,
-      sample_date: sampleDate,
-      amb_temp: ambTemp,
-      sample_time: sampleTime,
-      sampled_by: sampledBy,
-      remarks,
-      check_in_type: checkInType,
-      checkin_type: checkInType,
-      check_in_time: new Date().toLocaleString("en-US"),
-      rushed: rushed,
-      tag_image: uploadedTagImageFilename || "",
-      scanned_tag_image: uploadedTagImagePath || null,
-      work_order_number: "",
-      status: "Pending",
-    };
-
-    let nextSequence = analysisCounter;
-    const newRows: CheckedInCylinder[] = [];
-
-    for (const type of selectedAnalysisTypes) {
-      const generatedAnalysisNumber =
-        sampleCheckInService.generateAnalysisNumber(nextSequence);
-      nextSequence += 1;
-
-      const analysisTypeId =
-        analysisPricingService.getAnalysisPriceByCode(type)?.id;
-
-      const savedCylinder = sampleCheckInService.saveCheckIn(
-        selectedCompanyId!,
-        selectedContactId!,
-        {
-          ...sharedCylinderFields,
-          analysis_type_id: analysisTypeId,
-          analysis_number: generatedAnalysisNumber,
-          analysis_type: type,
-        },
-        1,
-      );
-      newRows.push(savedCylinder);
-    }
-
-    setCheckedInCylinders([...checkedInCylinders, ...newRows]);
-    setAnalysisCounter(nextSequence);
-
-    toast.success(
-      newRows.length === 1
-        ? "Sample added to check-in list"
-        : `${newRows.length} samples added to check-in list`,
-    );
-
-    clearForm();
+    await appendCylinderToCheckInList(matchedCylinder, normalizedCylinderNumber);
   };
 
   const clearForm = () => {
@@ -882,6 +983,7 @@ export function SampleCheckIn({
     setProducer("");
     setCompany("");
     setArea("NA");
+    setSelectedAreaId(null);
     setWellName("");
     setMeterNumber("");
     setSampleType("spot");
@@ -937,12 +1039,10 @@ export function SampleCheckIn({
 
     // Create work order with header and lines
     try {
-      let sequence = analysisCounter;
+      let sequence = await ensureNextAnalysisSequence();
       const samplesForWorkOrder = checkedInCylinders.map((sample) => {
-        if (sample.analysis_number?.trim()) {
-          return sample;
-        }
-        const generated = sampleCheckInService.generateAnalysisNumber(sequence);
+        const generated =
+          sampleCheckInService.generateAnalysisNumber(sequence);
         sequence += 1;
         return {
           ...sample,
@@ -950,10 +1050,8 @@ export function SampleCheckIn({
         };
       });
 
-      if (sequence !== analysisCounter) {
-        setAnalysisCounter(sequence);
-        setCheckedInCylinders(samplesForWorkOrder);
-      }
+      setAnalysisCounter(sequence);
+      setCheckedInCylinders(samplesForWorkOrder);
 
       const selectedCompany = companies.find((c) => c.id === selectedCompanyId);
       const parsedH2Pop = Number(selectedCompany?.h2_pop_fee_rate);
@@ -1077,7 +1175,9 @@ export function SampleCheckIn({
 
               <AnalysisOptionsForm
                 selectedAnalysisTypes={selectedAnalysisTypes}
-                area={area}
+                areaValue={
+                  selectedAreaId != null ? String(selectedAreaId) : "NA"
+                }
                 customerCylinder={customerCylinder}
                 rushed={rushed}
                 sampledByNatty={sampledByNatty}
@@ -1282,6 +1382,18 @@ export function SampleCheckIn({
         formData={contactFormData}
         onFormChange={setContactFormData}
         onConfirm={handleAddContactConfirm}
+      />
+
+      <CheckInCompanyMismatchDialog
+        open={checkoutMismatchDialog !== null}
+        checkoutCompanyName={
+          checkoutMismatchDialog?.checkoutCompanyName ?? ""
+        }
+        checkInCompanyName={checkoutMismatchDialog?.checkInCompanyName ?? ""}
+        onOpenChange={(open) => {
+          if (!open) setCheckoutMismatchDialog(null);
+        }}
+        onConfirm={handleCheckoutMismatchConfirm}
       />
 
       {/* Work Order Report Dialog */}

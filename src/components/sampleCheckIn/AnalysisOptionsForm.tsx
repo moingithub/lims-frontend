@@ -19,7 +19,8 @@ import { CompanyArea } from "../../services/companyAreaService";
 
 interface AnalysisOptionsFormProps {
   selectedAnalysisTypes: string[];
-  area: string;
+  /** `"NA"` or company area id as string. */
+  areaValue: string;
   customerCylinder: boolean;
   rushed: boolean;
   sampledByNatty: boolean;
@@ -27,7 +28,7 @@ interface AnalysisOptionsFormProps {
   customerName: string;
   selectedCompanyId: number | null;
   onSelectedAnalysisTypesChange: (values: string[]) => void;
-  onAreaChange: (value: string) => void;
+  onAreaChange: (areaIdOrNa: string) => void;
   onCustomerCylinderChange: (checked: boolean) => void;
   onRushedChange: (checked: boolean) => void;
   onSampledByNattyChange: (checked: boolean) => void;
@@ -55,7 +56,7 @@ function formatAnalysisTypeSelection(
 
 export function AnalysisOptionsForm({
   selectedAnalysisTypes,
-  area,
+  areaValue,
   customerCylinder,
   rushed,
   sampledByNatty,
@@ -71,7 +72,9 @@ export function AnalysisOptionsForm({
   const activeAnalysisTypes = analysisPricingService.getActiveAnalysisPrices();
 
   const filteredAreas = selectedCompanyId
-    ? companyAreas.filter((ca) => ca.company_id === selectedCompanyId)
+    ? companyAreas.filter(
+        (ca) => ca.company_id === selectedCompanyId && ca.active,
+      )
     : [];
 
   const toggleAnalysisType = (code: string, checked: boolean) => {
@@ -148,7 +151,11 @@ export function AnalysisOptionsForm({
 
         <div className="space-y-2">
           <Label>Area</Label>
-          <Select value={area} onValueChange={onAreaChange}>
+          <Select
+            value={areaValue}
+            onValueChange={onAreaChange}
+            disabled={!selectedCompanyId}
+          >
             <SelectTrigger>
               <SelectValue
                 placeholder={
@@ -159,7 +166,7 @@ export function AnalysisOptionsForm({
             <SelectContent>
               <SelectItem value="NA">NA</SelectItem>
               {filteredAreas.map((ca) => (
-                <SelectItem key={ca.id} value={ca.area}>
+                <SelectItem key={ca.id} value={String(ca.id)}>
                   {ca.area}
                 </SelectItem>
               ))}

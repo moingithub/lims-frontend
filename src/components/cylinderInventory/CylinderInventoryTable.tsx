@@ -17,6 +17,7 @@ export function CylinderInventoryTable({ inventory }: CylinderInventoryTableProp
             <TableHead>Cylinder Number</TableHead>
             <TableHead>Status</TableHead>
             <TableHead>Issued To</TableHead>
+            <TableHead>Contact</TableHead>
             <TableHead>Since Days</TableHead>
             <TableHead>Email</TableHead>
           </TableRow>
@@ -24,13 +25,13 @@ export function CylinderInventoryTable({ inventory }: CylinderInventoryTableProp
         <TableBody>
           {inventory.length === 0 ? (
             <TableRow>
-              <TableCell colSpan={5} className="text-center text-muted-foreground py-8">
+              <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
                 No records found
               </TableCell>
             </TableRow>
           ) : (
-            inventory.map((item, index) => (
-              <TableRow key={index}>
+            inventory.map((item) => (
+              <TableRow key={item.id}>
                 <TableCell>{item.cylinder_number}</TableCell>
                 <TableCell>
                   <Badge className={cylinderInventoryService.getStatusBadgeVariant(item.status)} variant="outline">
@@ -38,6 +39,9 @@ export function CylinderInventoryTable({ inventory }: CylinderInventoryTableProp
                   </Badge>
                 </TableCell>
                 <TableCell>{item.issued_to}</TableCell>
+                <TableCell>
+                  {item.contact_name?.trim() ? item.contact_name : "—"}
+                </TableCell>
                 <TableCell>{item.since_days}</TableCell>
                 <TableCell>
                   <Button

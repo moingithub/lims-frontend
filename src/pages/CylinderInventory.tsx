@@ -5,7 +5,10 @@ import {
   CardHeader,
   CardTitle,
 } from "../components/ui/card";
-import { cylinderInventoryService } from "../services/cylinderInventoryService";
+import {
+  cylinderInventoryService,
+  type CylinderInventoryItem,
+} from "../services/cylinderInventoryService";
 import { SearchBar } from "../components/shared/SearchBar";
 import { CylinderInventoryTable } from "../components/cylinderInventory/CylinderInventoryTable";
 import { CylinderInventoryFilters } from "../components/cylinderInventory/CylinderInventoryFilters";
@@ -50,7 +53,7 @@ export function CylinderInventory() {
               <SearchBar
                 value={searchTerm}
                 onChange={setSearchTerm}
-                placeholder="Search..."
+                placeholder="Search cylinder, contact, company, email..."
               />
             </div>
             <div className="flex gap-2">

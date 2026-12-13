@@ -314,7 +314,7 @@ export function LinkReport() {
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle className="font-bold">Report Files</CardTitle>
+          <CardTitle className="font-bold">Download Report File</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="flex flex-col gap-4 mb-6">

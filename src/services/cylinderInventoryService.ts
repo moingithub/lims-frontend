@@ -22,6 +22,7 @@ export interface CylinderInventoryItem {
   cylinder_type: string;
   status: string;
   issued_to: string;
+  contact_name?: string | null;
   since_days: number | string;
   email: string;
 }
@@ -56,6 +57,7 @@ const cylinderInventoryService = {
         item.cylinder_type.toLowerCase().includes(lowerSearch) ||
         item.status.toLowerCase().includes(lowerSearch) ||
         item.issued_to.toLowerCase().includes(lowerSearch) ||
+        (item.contact_name ?? "").toLowerCase().includes(lowerSearch) ||
         item.email.toLowerCase().includes(lowerSearch),
     );
   },

@@ -100,9 +100,15 @@ export function Sidebar({ activePage, onNavigate }: SidebarProps) {
     },
     {
       id: "link-report",
-      label: "Report Files",
+      label: "Download Report File",
       icon: <Files className="w-5 h-5 text-teal-500" />,
       moduleName: "sample_checkin",
+    },
+    {
+      id: "analysis-reports",
+      label: "Analysis Reports",
+      icon: <FileText className="w-5 h-5 text-amber-500" />,
+      moduleName: "analysis_reports",
     },
   ];
 
@@ -163,13 +169,6 @@ export function Sidebar({ activePage, onNavigate }: SidebarProps) {
   ];
 
   const allReportItems: MenuItem[] = [
-    {
-      id: "analysis-reports",
-      label: "Analysis Reports",
-      icon: <FileText className="w-5 h-5 text-amber-500" />,
-      section: "reports",
-      moduleName: "analysis_reports",
-    },
     {
       id: "cylinder-inventory",
       label: "Cylinder Inventory",
@@ -247,12 +246,18 @@ export function Sidebar({ activePage, onNavigate }: SidebarProps) {
     return items.filter((item) => hasModuleAccessByName(item.moduleName));
   };
 
+  const primaryMenuItemIds = new Set(
+    allMenuItems.map((item) => item.id),
+  );
+
   const menuItems = filterByPermission(allMenuItems);
   const masterItems = filterByPermission(allMasterItems);
   const importItems = IMPORTS_MENU_ENABLED
     ? filterByPermission(allImportItems)
     : [];
-  const reportItems = filterByPermission(allReportItems);
+  const reportItems = filterByPermission(allReportItems).filter(
+    (item) => !primaryMenuItemIds.has(item.id),
+  );
   const orderItems = filterByPermission(allOrderItems);
   const userItems = filterByPermission(allUserItems);
 
@@ -325,17 +330,17 @@ export function Sidebar({ activePage, onNavigate }: SidebarProps) {
           </>
         )}
 
-        {reportItems.length > 0 && (
-          <>
-            <Separator className="my-2" />
-            {renderSection("Reports", reportItems, "reports")}
-          </>
-        )}
-
         {orderItems.length > 0 && (
           <>
             <Separator className="my-2" />
             {renderSection("Orders", orderItems, "orders")}
+          </>
+        )}
+
+        {reportItems.length > 0 && (
+          <>
+            <Separator className="my-2" />
+            {renderSection("Reports", reportItems, "reports")}
           </>
         )}
 
@@ -359,8 +364,8 @@ export function Sidebar({ activePage, onNavigate }: SidebarProps) {
   if (isCompact) {
     const compactItems = [
       ...menuItems,
-      ...reportItems,
       ...orderItems,
+      ...reportItems,
       ...masterItems,
       ...userItems,
       ...importItems,

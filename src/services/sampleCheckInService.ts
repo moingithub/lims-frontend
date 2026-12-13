@@ -1545,6 +1545,28 @@ export const sampleCheckInService = {
     return `${resolvedYear}-${sequenceStr}`;
   },
 
+  maxAnalysisSequenceForYear: (
+    analysisNumbers: Array<string | null | undefined>,
+    year?: number,
+  ): number => {
+    const resolvedYear = year ?? new Date().getFullYear();
+    const prefix = `${resolvedYear}-`;
+    let maxSequence = 0;
+
+    for (const raw of analysisNumbers) {
+      const value = raw?.trim() ?? "";
+      if (!value.startsWith(prefix)) continue;
+      const suffix = value.slice(prefix.length);
+      if (!/^\d+$/.test(suffix)) continue;
+      const sequence = Number.parseInt(suffix, 10);
+      if (!Number.isNaN(sequence) && sequence > maxSequence) {
+        maxSequence = sequence;
+      }
+    }
+
+    return maxSequence;
+  },
+
   fetchSampleCheckIns: async (
     forceRefresh = false,
   ): Promise<SampleCheckInApiRecord[]> => {
@@ -1666,23 +1688,45 @@ export const sampleCheckInService = {
     }).length;
   },
 
-  getNextAnalysisSequence: async (year?: number): Promise<number> => {
+  getNextAnalysisSequence: async (
+    year?: number,
+    additionalNumbers: Array<string | null | undefined> = [],
+  ): Promise<number> => {
     const resolvedYear = year ?? new Date().getFullYear();
-    const records = await sampleCheckInService.fetchSampleCheckIns();
-    const regex = new RegExp(`^${resolvedYear}-(\\d{5})$`);
-    let maxSequence = 0;
 
-    records.forEach((record) => {
-      const match = record.analysis_number?.match(regex);
-      if (match && match[1]) {
-        const value = Number.parseInt(match[1], 10);
-        if (!Number.isNaN(value) && value > maxSequence) {
-          maxSequence = value;
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/sample_checkin/next_analysis_sequence?year=${resolvedYear}`,
+        {
+          method: "GET",
+          headers: buildAuthHeaders(),
+        },
+      );
+      if (response.ok) {
+        const data = (await response.json()) as { next_sequence?: unknown };
+        const fromApi = Number(data.next_sequence);
+        if (Number.isInteger(fromApi) && fromApi > 0) {
+          const pendingMax = sampleCheckInService.maxAnalysisSequenceForYear(
+            additionalNumbers,
+            resolvedYear,
+          );
+          return Math.max(fromApi, pendingMax + 1);
         }
       }
-    });
+    } catch {
+      // Fall back to list scan for older backends
+    }
 
-    return maxSequence + 1;
+    const records = await sampleCheckInService.fetchSampleCheckIns(true);
+    const maxFromRecords = sampleCheckInService.maxAnalysisSequenceForYear(
+      records.map((record) => record.analysis_number),
+      resolvedYear,
+    );
+    const maxFromPending = sampleCheckInService.maxAnalysisSequenceForYear(
+      additionalNumbers,
+      resolvedYear,
+    );
+    return Math.max(maxFromRecords, maxFromPending) + 1;
   },
 
   generateMockSampleTag: (tagNumber: string, currentDate: string): string => {
