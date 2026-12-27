@@ -50,6 +50,7 @@ export function CylinderCheckOut({ currentUser }: CylinderCheckOutProps) {
   const [completedCylinders, setCompletedCylinders] = useState<string[]>([]);
   const [isAddCustomerOpen, setIsAddCustomerOpen] = useState(false);
   const [isAddContactOpen, setIsAddContactOpen] = useState(false);
+  const [scanFocusRequestId, setScanFocusRequestId] = useState(0);
 
   const [companies, setCompanies] = useState<Company[]>(
     companyMasterService.getCompanies(),
@@ -427,6 +428,7 @@ export function CylinderCheckOut({ currentUser }: CylinderCheckOutProps) {
 
     // Clear the cylinders list but preserve customer information
     setCylinders([]);
+    setScanFocusRequestId((id) => id + 1);
   };
 
   const handleClearAll = () => {
@@ -465,6 +467,7 @@ export function CylinderCheckOut({ currentUser }: CylinderCheckOutProps) {
             <CylinderScanner
               onScan={handleScanBarcode}
               disabled={!customerCode}
+              focusRequestId={scanFocusRequestId}
             />
 
             <Separator />

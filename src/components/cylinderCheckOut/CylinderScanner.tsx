@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Input } from "../ui/input";
 import { Button } from "../ui/button";
 import { Label } from "../ui/label";
@@ -7,37 +7,67 @@ import { Plus, AlertCircle } from "lucide-react";
 interface CylinderScannerProps {
   onScan: (barcode: string) => void | Promise<void>;
   disabled: boolean;
+  /** Increment to request focus (e.g. after check-out completes). */
+  focusRequestId?: number;
 }
 
-export function CylinderScanner({ onScan, disabled }: CylinderScannerProps) {
+export function CylinderScanner({
+  onScan,
+  disabled,
+  focusRequestId = 0,
+}: CylinderScannerProps) {
   const [barcodeInput, setBarcodeInput] = useState("");
+  const barcodeInputRef = useRef<HTMLInputElement>(null);
+
+  const focusBarcodeInput = useCallback(() => {
+    window.setTimeout(() => {
+      const input = barcodeInputRef.current;
+      if (!input || input.disabled) return;
+      input.focus({ preventScroll: true });
+      input.select();
+    }, 0);
+  }, []);
+
+  useEffect(() => {
+    if (!disabled) {
+      focusBarcodeInput();
+    }
+  }, [disabled, focusRequestId, focusBarcodeInput]);
 
   const handleScan = async () => {
-    if (barcodeInput.trim()) {
-      await onScan(barcodeInput.trim());
-      setBarcodeInput("");
-    }
+    const value = barcodeInput.trim();
+    if (!value) return;
+
+    await onScan(value);
+    setBarcodeInput("");
+    focusBarcodeInput();
   };
 
-  const handleKeyPress = (e: React.KeyboardEvent) => {
-    if (e.key === "Enter") {
-      handleScan();
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      void handleScan();
     }
   };
 
   return (
     <div className="space-y-2">
-      <Label>Scan Cylinder Barcode / Cylinder Number</Label>
+      <Label htmlFor="cylinder-checkout-scan">Scan Cylinder Barcode / Cylinder Number</Label>
       <div className="flex gap-2">
         <Input
+          ref={barcodeInputRef}
+          id="cylinder-checkout-scan"
           placeholder="Enter or scan cylinder number..."
           value={barcodeInput}
           onChange={(e) => setBarcodeInput(e.target.value)}
-          onKeyPress={handleKeyPress}
+          onKeyDown={handleKeyDown}
           disabled={disabled}
+          autoFocus={!disabled}
         />
         <Button
-          onClick={handleScan}
+          type="button"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => void handleScan()}
           disabled={disabled || !barcodeInput.trim()}
         >
           <Plus className="w-4 h-4 mr-2" />

@@ -420,14 +420,15 @@ export const reportFilesService = {
 
   downloadReportTemplate: async (
     sampleCheckinId: number,
-    reportTemplateName: string,
+    reportTemplateId: number,
+    fallbackFileName = "report.xlsx",
   ): Promise<void> => {
     const response = await fetch(`${API_BASE_URL}/report_files`, {
       method: "POST",
       headers: buildAuthHeaders(true),
       body: JSON.stringify({
         sample_checkin: sampleCheckinId,
-        report_template_name: reportTemplateName,
+        report_template_id: reportTemplateId,
       }),
     });
 
@@ -437,19 +438,20 @@ export const reportFilesService = {
       );
     }
 
-    const fallbackFileName = reportTemplateName.endsWith(".xlsx")
-      ? reportTemplateName
-      : `${reportTemplateName}.xlsx`;
-    await downloadFileFromResponse(response, fallbackFileName);
+    const downloadName = fallbackFileName.endsWith(".xlsx")
+      ? fallbackFileName
+      : `${fallbackFileName}.xlsx`;
+    await downloadFileFromResponse(response, downloadName);
   },
 
   /** PATCH report fields, then POST download (workbook uses saved check-in data). */
   updatePressureAndDownloadTemplate: async (
     sampleCheckinId: number,
-    reportTemplateName: string,
+    reportTemplateId: number,
     pressureMeasured: string,
     currentRecord: ReportFileRecord | null | undefined,
     templateFields: ReportTemplateDownloadFields,
+    fallbackFileName?: string,
   ): Promise<ReportFileRecord> => {
     const trimmed = pressureMeasured.trim();
     const updated = await reportFilesService.patchReportFile(
@@ -463,7 +465,8 @@ export const reportFilesService = {
 
     await reportFilesService.downloadReportTemplate(
       sampleCheckinId,
-      reportTemplateName,
+      reportTemplateId,
+      fallbackFileName,
     );
     return updated;
   },

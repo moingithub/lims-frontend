@@ -216,9 +216,10 @@ export function LinkReport() {
 
   const handleDownloadTemplate = async (
     sampleCheckinId: number,
-    reportTemplateName: string,
+    reportTemplateId: number,
     pressureMeasured: string,
     templateFields: ReportTemplateDownloadFields,
+    fallbackFileName?: string,
   ) => {
     setIsDownloadingTemplate(true);
     try {
@@ -228,10 +229,11 @@ export function LinkReport() {
       const updated =
         await reportFilesService.updatePressureAndDownloadTemplate(
           sampleCheckinId,
-          reportTemplateName,
+          reportTemplateId,
           pressureMeasured,
           currentRecord,
           templateFields,
+          fallbackFileName,
         );
       setRecords((prev) =>
         prev.map((record) =>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Card,
   CardContent,
@@ -22,6 +22,17 @@ export function CylinderCleanUp() {
   const [lines, setLines] = useState<CylinderCleanupLine[]>([]);
   const [isLoadingMaster, setIsLoadingMaster] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const cylinderInputRef = useRef<HTMLInputElement>(null);
+
+  const focusCylinderInput = useCallback(() => {
+    // Defer past click handlers / toasts so focus is not stolen by the Add button.
+    window.setTimeout(() => {
+      const input = cylinderInputRef.current;
+      if (!input || input.disabled) return;
+      input.focus({ preventScroll: true });
+      input.select();
+    }, 0);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -43,6 +54,12 @@ export function CylinderCleanUp() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!isLoadingMaster && !isSubmitting) {
+      focusCylinderInput();
+    }
+  }, [isLoadingMaster, isSubmitting, focusCylinderInput]);
+
   const cylinders = cylinderMasterService.getCylinders();
 
   const addCylinder = useCallback(async () => {
@@ -53,6 +70,7 @@ export function CylinderCleanUp() {
     );
     if (!validation.valid || !validation.cylinder) {
       toast.error(validation.error || "Cannot add this cylinder");
+      focusCylinderInput();
       return;
     }
 
@@ -61,7 +79,8 @@ export function CylinderCleanUp() {
       cylinderCleanupService.buildCleanupLine(validation.cylinder),
     ]);
     setCylinderInput("");
-  }, [cylinderInput, lines, cylinders]);
+    focusCylinderInput();
+  }, [cylinderInput, lines, cylinders, focusCylinderInput]);
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "Enter") {
@@ -84,6 +103,7 @@ export function CylinderCleanUp() {
         `${lines.length} cylinder${lines.length === 1 ? "" : "s"} marked clean.`,
       );
       setLines([]);
+      focusCylinderInput();
     } catch (error) {
       const message =
         error instanceof Error ? error.message : "Failed to confirm check-in";
@@ -110,6 +130,7 @@ export function CylinderCleanUp() {
             </Label>
             <div className="flex flex-col gap-2 sm:flex-row">
               <Input
+                ref={cylinderInputRef}
                 id="cylinder-cleanup-input"
                 placeholder="Scan or type a cylinder number"
                 value={cylinderInput}
@@ -117,8 +138,11 @@ export function CylinderCleanUp() {
                 onKeyDown={handleKeyDown}
                 disabled={fieldsDisabled}
                 className="flex-1"
+                autoFocus
               />
               <Button
+                type="button"
+                onMouseDown={(event) => event.preventDefault()}
                 onClick={() => void addCylinder()}
                 disabled={fieldsDisabled || !cylinderInput.trim()}
                 className="shrink-0"

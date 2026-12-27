@@ -12,6 +12,11 @@ import { WorkOrder } from "../../types/generateInvoices";
 import { isoToUSDate } from "../../utils/dateUtils";
 import { getCompanyNameById } from "../../services/generateInvoicesService";
 
+function displayOptionalText(value: string | null | undefined): string {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : "—";
+}
+
 interface WorkOrdersTableProps {
   orders: WorkOrder[];
   selectedOrders: number[];
@@ -53,6 +58,8 @@ export function WorkOrdersTable({
               <TableHead>Work Order #</TableHead>
               <TableHead>Date</TableHead>
               <TableHead>Company</TableHead>
+              <TableHead>Area</TableHead>
+              <TableHead>Contact</TableHead>
               <TableHead className="text-right">Cylinders</TableHead>
               <TableHead className="text-right">Lines Total</TableHead>
               <TableHead className="text-right">Mileage</TableHead>
@@ -89,6 +96,10 @@ export function WorkOrdersTable({
                   <TableCell>{isoToUSDate(order.date)}</TableCell>
                   <TableCell>
                     {getCompanyNameById(order.company_id, order.company_name)}
+                  </TableCell>
+                  <TableCell>{displayOptionalText(order.area)}</TableCell>
+                  <TableCell>
+                    {displayOptionalText(order.contact_name)}
                   </TableCell>
                   <TableCell className="text-right">
                     {order.cylinders}

@@ -149,6 +149,13 @@ export function Sidebar({ activePage, onNavigate }: SidebarProps) {
       section: "masters",
       moduleName: "contacts",
     },
+    {
+      id: "report-templates",
+      label: "Report Templates",
+      icon: <FileSpreadsheet className="w-5 h-5 text-violet-500" />,
+      section: "masters",
+      moduleName: "sample_checkin",
+    },
   ];
 
   const allImportItems: MenuItem[] = [

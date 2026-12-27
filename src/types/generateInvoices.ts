@@ -3,6 +3,8 @@ export interface WorkOrder {
   work_order_number: string;
   company_id: number; // ✅ Changed from customer (string) to company_id (number)
   company_name?: string; // <-- Optional, from API, for fallback display
+  area?: string | null;
+  contact_name?: string | null;
   date: string;
   cylinders: number;
   amount: number;
@@ -34,6 +36,8 @@ export interface OrderItem {
   meter_number: string;
   well_name: string;
   rushed: boolean;
+  area?: string | null;
+  contact_name?: string | null;
   price: number; // ✅ Changed from rate/tax/total to simple price
   applied_rate?: number;
   sample_fee?: number;

@@ -27,6 +27,7 @@ import { ImportMachineReport } from "./pages/ImportMachineReport";
 import { MapAnalysisPosition } from "./pages/MapAnalysisPosition";
 import { LinkReport } from "./pages/LinkReport";
 import { CylinderCleanUp } from "./pages/CylinderCleanUp";
+import { ReportTemplates } from "./pages/ReportTemplates";
 import { AuthProvider, useAuth } from "./contexts/AuthContext";
 import { ProtectedRoute } from "./components/auth/ProtectedRoute";
 
@@ -267,6 +268,13 @@ function AppContent() {
         return (
           <ProtectedRoute moduleName="company_areas">
             <CompanyArea />
+          </ProtectedRoute>
+        );
+
+      case "report-templates":
+        return (
+          <ProtectedRoute moduleName="sample_checkin">
+            <ReportTemplates />
           </ProtectedRoute>
         );
 

@@ -5,8 +5,9 @@ import { authService } from "../services/authService";
 /**
  * Turn a stored upload reference into a request URL.
  *
- * DB values from ocr_ai look like: /api/uploads/ocr/<filename>
- * Backend serves files at:        {API origin}/api/uploads/ocr/<filename>
+ * DB values from ocr_ai look like: /api/uploads/tag_images/<filename>
+ * Older rows may still store:      /api/uploads/ocr/<filename>
+ * Backend serves files at:        {API origin}/api/uploads/tag_images/<filename>
  * GET requires Authorization: Bearer <token> — use fetchAuthenticatedUploadAsset
  * (or useAuthenticatedUploadUrl) instead of a bare <img src>.
  *
@@ -37,13 +38,15 @@ export function resolveUploadAssetUrl(
   }
 
   if (!path && filename) {
-    path = `/api/uploads/ocr/${filename}`;
+    path = `/api/uploads/tag_images/${filename}`;
   }
 
   // Some list responses store only the original filename in tag_image.
   if (path && !path.includes("/") && !path.includes("\\")) {
-    path = `/api/uploads/ocr/${path}`;
+    path = `/api/uploads/tag_images/${path}`;
   }
+
+  path = path.replace(/\/uploads\/ocr\//g, "/uploads/tag_images/");
 
   if (!path) {
     return "";
@@ -96,7 +99,7 @@ export async function fetchAuthenticatedUploadAsset(
   if (filename) {
     const apiBase = API_BASE_URL.replace(/\/$/, "");
     const origin = apiBase.replace(/\/api$/, "");
-    const directUrl = `${origin}/uploads/ocr/${encodeURIComponent(filename)}`;
+    const directUrl = `${origin}/uploads/tag_images/${encodeURIComponent(filename)}`;
     if (!urls.includes(directUrl)) {
       urls.push(directUrl);
     }

@@ -26,27 +26,11 @@ import {
   ReportTemplateDownloadFields,
   reportFilesService,
 } from "../../services/reportFilesService";
+import {
+  reportTemplatesService,
+  type ReportTemplate,
+} from "../../services/reportTemplatesService";
 
-const REPORT_TEMPLATES = [
-  {
-    label: "GA 2261 Report Release 2.1",
-    fileName: "GA 2261 Report Release 2.1.xlsx",
-  },
-  {
-    label: "GA 2261 EOG Report Release 1.0",
-    fileName: "GA 2261 EOG Report Release 1.0.xlsx",
-  },
-  {
-    label: "GA 2261 EOG C9+ Report Release 1.0",
-    fileName: "GA 2261 EOG C9+ Report Release 1.0.xlsx",
-  },
-  {
-    label: "NGL 2177 C6+ Report Release 2.0",
-    fileName: "NGL 2177 C6+ Report Release 2.0.xlsx",
-  },
-];
-
-const DEFAULT_REPORT_TEMPLATE = REPORT_TEMPLATES[0].fileName;
 const PRESSURE_INPUT_PATTERN = /^\d*\.?\d*$/;
 
 function isValidPressureValue(value: string): boolean {
@@ -63,9 +47,10 @@ interface ReportTemplateDialogProps {
   onOpenChange: (open: boolean) => void;
   onDownload: (
     sampleCheckinId: number,
-    reportTemplateName: string,
+    reportTemplateId: number,
     pressureMeasured: string,
     templateFields: ReportTemplateDownloadFields,
+    fallbackFileName?: string,
   ) => void | Promise<void>;
 }
 
@@ -77,9 +62,9 @@ export function ReportTemplateDialog({
   onDownload,
 }: ReportTemplateDialogProps) {
   const [pressureMeasured, setPressureMeasured] = useState("");
-  const [selectedTemplate, setSelectedTemplate] = useState(
-    DEFAULT_REPORT_TEMPLATE,
-  );
+  const [templates, setTemplates] = useState<ReportTemplate[]>([]);
+  const [selectedTemplateId, setSelectedTemplateId] = useState("");
+  const [templatesError, setTemplatesError] = useState<string | null>(null);
   const [instrument, setInstrument] = useState("");
   const [analyzedOn, setAnalyzedOn] = useState("");
   const [analyzedBy, setAnalyzedBy] = useState("");
@@ -93,22 +78,43 @@ export function ReportTemplateDialog({
 
     let cancelled = false;
     setIsLoadingFields(true);
-    setSelectedTemplate(DEFAULT_REPORT_TEMPLATE);
+    setTemplates([]);
+    setSelectedTemplateId("");
+    setTemplatesError(null);
     setPressureMeasured(getDisplayPressure(record));
 
-    void reportFilesService
-      .loadReportTemplateDownloadFields(record)
-      .then((fields) => {
+    void Promise.allSettled([
+      reportFilesService.loadReportTemplateDownloadFields(record),
+      reportTemplatesService.fetchReportTemplates(),
+    ])
+      .then(([fieldsResult, templatesResult]) => {
         if (cancelled) return;
-        setInstrument(fields.instrument);
-        setAnalyzedOn(fields.analyzedOn);
-        setAnalyzedBy(fields.analyzedBy);
-        setEffectiveStartDate(fields.effectiveStartDate);
-        setEffectiveEndDate(fields.effectiveEndDate);
-        setSampleMethod(fields.sampleMethod);
-      })
-      .catch(() => {
-        if (cancelled) return;
+        if (fieldsResult.status === "fulfilled") {
+          const fields = fieldsResult.value;
+          setInstrument(fields.instrument);
+          setAnalyzedOn(fields.analyzedOn);
+          setAnalyzedBy(fields.analyzedBy);
+          setEffectiveStartDate(fields.effectiveStartDate);
+          setEffectiveEndDate(fields.effectiveEndDate);
+          setSampleMethod(fields.sampleMethod);
+        }
+        if (templatesResult.status === "fulfilled") {
+          const loadedTemplates = templatesResult.value;
+          setTemplates(loadedTemplates);
+          setSelectedTemplateId(
+            loadedTemplates[0] ? String(loadedTemplates[0].id) : "",
+          );
+          if (loadedTemplates.length === 0) {
+            setTemplatesError("No active report templates are available");
+          }
+        } else {
+          const reason = templatesResult.reason;
+          setTemplatesError(
+            reason instanceof Error
+              ? reason.message
+              : "Failed to load report templates",
+          );
+        }
       })
       .finally(() => {
         if (!cancelled) setIsLoadingFields(false);
@@ -125,6 +131,9 @@ export function ReportTemplateDialog({
   const analyzedByOptions = analyzedByOptionsForSelect(analyzedBy);
   const sampleMethodOptions = sampleMethodOptionsForSelect(sampleMethod);
   const fieldsDisabled = isSaving || isLoadingFields;
+  const selectedTemplate = templates.find(
+    (template) => String(template.id) === selectedTemplateId,
+  );
 
   const handlePressureChange = (raw: string) => {
     if (raw !== "" && !PRESSURE_INPUT_PATTERN.test(raw)) return;
@@ -144,7 +153,7 @@ export function ReportTemplateDialog({
 
     void onDownload(
       record.sample_checkin_id,
-      selectedTemplate,
+      selectedTemplate.id,
       pressureMeasured.trim(),
       {
         instrument,
@@ -154,6 +163,7 @@ export function ReportTemplateDialog({
         effectiveEndDate: effectiveEndDate.trim(),
         sampleMethod: sampleMethod.trim(),
       },
+      selectedTemplate.original_file_name || `${selectedTemplate.name}.xlsx`,
     );
   };
 
@@ -288,20 +298,23 @@ export function ReportTemplateDialog({
           <div className="space-y-2">
             <Label>Select Report Template</Label>
             <Select
-              value={selectedTemplate}
-              onValueChange={setSelectedTemplate}
+              value={selectedTemplateId}
+              onValueChange={setSelectedTemplateId}
             >
-              <SelectTrigger disabled={fieldsDisabled}>
+              <SelectTrigger disabled={fieldsDisabled || templates.length === 0}>
                 <SelectValue placeholder="Select a report template" />
               </SelectTrigger>
               <SelectContent>
-                {REPORT_TEMPLATES.map((template) => (
-                  <SelectItem key={template.fileName} value={template.fileName}>
-                    {template.label}
+                {templates.map((template) => (
+                  <SelectItem key={template.id} value={String(template.id)}>
+                    {template.name}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
+            {templatesError ? (
+              <p className="text-sm text-destructive">{templatesError}</p>
+            ) : null}
           </div>
         </div>
 

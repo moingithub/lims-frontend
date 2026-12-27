@@ -11,6 +11,11 @@ import {
 import { WorkOrder } from "../../types/generateInvoices";
 import { getCompanyNameById } from "../../services/generateInvoicesService";
 
+function displayOptionalText(value: string | null | undefined): string {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : "—";
+}
+
 interface SelectedOrdersDetailsProps {
   orders: WorkOrder[];
 }
@@ -32,6 +37,16 @@ export function SelectedOrdersDetails({ orders }: SelectedOrdersDetailsProps) {
               <h4 className="font-medium">
                 {order.work_order_number} -{" "}
                 {getCompanyNameById(order.company_id, order.company_name)}
+                {order.area?.trim() || order.contact_name?.trim() ? (
+                  <span className="font-normal text-muted-foreground">
+                    {" "}
+                    (
+                    {[order.area?.trim(), order.contact_name?.trim()]
+                      .filter(Boolean)
+                      .join(" · ")}
+                    )
+                  </span>
+                ) : null}
               </h4>
               <Badge variant="outline">{order.cylinders} cylinders</Badge>
             </div>
@@ -52,6 +67,8 @@ export function SelectedOrdersDetails({ orders }: SelectedOrdersDetailsProps) {
                     <TableHead>Cylinder #</TableHead>
                     <TableHead>Analysis #</TableHead>
                     <TableHead>Analysis Type</TableHead>
+                    <TableHead>Area</TableHead>
+                    <TableHead>Contact</TableHead>
                     <TableHead>Meter #</TableHead>
                     <TableHead>Well/Facility</TableHead>
                     <TableHead>Rushed</TableHead>
@@ -64,6 +81,16 @@ export function SelectedOrdersDetails({ orders }: SelectedOrdersDetailsProps) {
                       <TableCell>{item.cylinder_number}</TableCell>
                       <TableCell>{item.analysis_number}</TableCell>
                       <TableCell>{item.analysis_type}</TableCell>
+                      <TableCell>
+                        {displayOptionalText(
+                          item.area ?? order.area,
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        {displayOptionalText(
+                          item.contact_name ?? order.contact_name,
+                        )}
+                      </TableCell>
                       <TableCell>{item.meter_number}</TableCell>
                       <TableCell>{item.well_name}</TableCell>
                       <TableCell>

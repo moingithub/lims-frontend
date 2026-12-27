@@ -848,7 +848,7 @@ export function SampleCheckIn({
         : `${newRows.length} samples added to check-in list`,
     );
 
-    clearForm();
+    clearForm({ preserveArea: true });
   };
 
   const handleCheckoutMismatchConfirm = () => {
@@ -975,15 +975,18 @@ export function SampleCheckIn({
     await appendCylinderToCheckInList(matchedCylinder, normalizedCylinderNumber);
   };
 
-  const clearForm = () => {
+  const clearForm = (options?: { preserveArea?: boolean }) => {
+    const preserveArea = options?.preserveArea === true;
     setSelectedAnalysisTypes(getDefaultAnalysisTypes());
     setCustomerCylinder(false);
     setRushed(false);
     setDate("");
     setProducer("");
     setCompany("");
-    setArea("NA");
-    setSelectedAreaId(null);
+    if (!preserveArea) {
+      setArea("NA");
+      setSelectedAreaId(null);
+    }
     setWellName("");
     setMeterNumber("");
     setSampleType("spot");
@@ -991,7 +994,9 @@ export function SampleCheckIn({
     setPressure("");
     setTemperature("");
     setFieldH2S("");
-    setCostCode("");
+    if (!preserveArea) {
+      setCostCode("");
+    }
     setSampleDate("");
     setAmbTemp("");
     setSampleTime("");
@@ -1039,19 +1044,43 @@ export function SampleCheckIn({
 
     // Create work order with header and lines
     try {
-      let sequence = await ensureNextAnalysisSequence();
+      const resolvedYear = new Date().getFullYear();
+      const pendingNumbers = checkedInCylinders.map(
+        (sample) => sample.analysis_number,
+      );
+
+      let assignSequence = await sampleCheckInService.getNextAnalysisSequence(
+        resolvedYear,
+        pendingNumbers,
+      );
+
       const samplesForWorkOrder = checkedInCylinders.map((sample) => {
+        if (sample.analysis_number?.trim()) {
+          return sample;
+        }
         const generated =
-          sampleCheckInService.generateAnalysisNumber(sequence);
-        sequence += 1;
+          sampleCheckInService.generateAnalysisNumber(assignSequence);
+        assignSequence += 1;
         return {
           ...sample,
           analysis_number: generated,
         };
       });
 
-      setAnalysisCounter(sequence);
-      setCheckedInCylinders(samplesForWorkOrder);
+      const maxInBatch = sampleCheckInService.maxAnalysisSequenceForYear(
+        samplesForWorkOrder.map((sample) => sample.analysis_number),
+        resolvedYear,
+      );
+      const nextCounter = maxInBatch + 1;
+      setAnalysisCounter((current) => Math.max(current, nextCounter));
+
+      const numbersAssignedOnSubmit = samplesForWorkOrder.some(
+        (sample, index) =>
+          sample.analysis_number !== checkedInCylinders[index]?.analysis_number,
+      );
+      if (numbersAssignedOnSubmit) {
+        setCheckedInCylinders(samplesForWorkOrder);
+      }
 
       const selectedCompany = companies.find((c) => c.id === selectedCompanyId);
       const parsedH2Pop = Number(selectedCompany?.h2_pop_fee_rate);
@@ -1130,6 +1159,30 @@ export function SampleCheckIn({
           message = body.error;
         } else if (typeof body.message === "string" && body.message.trim()) {
           message = body.message;
+        }
+      }
+      if (message.toLowerCase().includes("duplicate analysis_number")) {
+        try {
+          const resolvedYear = new Date().getFullYear();
+          let sequence = await sampleCheckInService.getNextAnalysisSequence(
+            resolvedYear,
+            [],
+          );
+          const renumbered = checkedInCylinders.map((sample) => {
+            const generated =
+              sampleCheckInService.generateAnalysisNumber(sequence);
+            sequence += 1;
+            return { ...sample, analysis_number: generated };
+          });
+          setCheckedInCylinders(renumbered);
+          setAnalysisCounter(sequence);
+          toast.error(
+            `${message} Analysis numbers were updated from the server — click Generate Work Order again.`,
+            { duration: 8000 },
+          );
+          return;
+        } catch {
+          // Fall through to generic error toast
         }
       }
       toast.error(message);
