@@ -52,9 +52,9 @@ export function WorkOrdersTable({
             ...order,
             cylinders: resolveCylinderCount(order.cylinders),
           };
-        } else {
-          acc[order.id].cylinders += resolveCylinderCount(order.cylinders);
         }
+        // Additional rows share the same work order number; API already sets
+        // cylinders to the total line count for the WO on each row — do not sum.
         return acc;
       },
       {} as Record<string, GroupedWorkOrder>,

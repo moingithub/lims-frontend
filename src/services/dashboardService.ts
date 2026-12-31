@@ -393,6 +393,16 @@ export const dashboardService = {
     return `${year}-${month}-01`;
   },
 
+  getLastDayOfMonth: (): string => {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = now.getMonth();
+    const lastDay = new Date(year, month + 1, 0).getDate();
+    const monthStr = String(month + 1).padStart(2, "0");
+    const dayStr = String(lastDay).padStart(2, "0");
+    return `${year}-${monthStr}-${dayStr}`;
+  },
+
   // Returns date in YYYY-MM-DD format (required for HTML5 date inputs)
   // Browser will display in user's locale (MM/DD/YYYY for US users)
   getCurrentDate: (): string => {

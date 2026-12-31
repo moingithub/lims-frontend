@@ -9,11 +9,7 @@ import {
   SelectValue,
 } from "../ui/select";
 import { Calendar } from "lucide-react";
-import {
-  formatUsDateInputDisplay,
-  normalizeUsDateInput,
-  parseUsDateInputToIso,
-} from "../../utils/dateUtils";
+import { toIsoDateInputValue } from "../../utils/dateUtils";
 
 interface DateRangeFilterProps {
   dateFrom: string;
@@ -45,33 +41,21 @@ export function DateRangeFilter({
       <CardContent>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="space-y-2">
-            <Label>Date From</Label>
+            <Label htmlFor="dashboard-date-from">Date From</Label>
             <Input
-              type="text"
-              inputMode="numeric"
-              placeholder="MM/DD/YYYY"
-              value={formatUsDateInputDisplay(dateFrom)}
-              onChange={(e) =>
-                onDateFromChange(
-                  parseUsDateInputToIso(normalizeUsDateInput(e.target.value)),
-                )
-              }
-              className="cursor-pointer"
+              id="dashboard-date-from"
+              type="date"
+              value={toIsoDateInputValue(dateFrom)}
+              onChange={(e) => onDateFromChange(e.target.value)}
             />
           </div>
           <div className="space-y-2">
-            <Label>Date To</Label>
+            <Label htmlFor="dashboard-date-to">Date To</Label>
             <Input
-              type="text"
-              inputMode="numeric"
-              placeholder="MM/DD/YYYY"
-              value={formatUsDateInputDisplay(dateTo)}
-              onChange={(e) =>
-                onDateToChange(
-                  parseUsDateInputToIso(normalizeUsDateInput(e.target.value)),
-                )
-              }
-              className="cursor-pointer"
+              id="dashboard-date-to"
+              type="date"
+              value={toIsoDateInputValue(dateTo)}
+              onChange={(e) => onDateToChange(e.target.value)}
             />
           </div>
           <div className="space-y-2">

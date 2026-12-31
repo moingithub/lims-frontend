@@ -9,7 +9,7 @@ const DASHBOARD_CHARTS_ENABLED = false;
 
 export function Dashboard() {
   const [dateFrom, setDateFrom] = useState(dashboardService.getFirstDayOfMonth());
-  const [dateTo, setDateTo] = useState(dashboardService.getCurrentDate());
+  const [dateTo, setDateTo] = useState(dashboardService.getLastDayOfMonth());
   const [selectedAnalysisType, setSelectedAnalysisType] = useState("all");
   const [analysisTypeOptions, setAnalysisTypeOptions] = useState<
     { value: string; label: string }[]

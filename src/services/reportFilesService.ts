@@ -76,10 +76,12 @@ async function parseApiError(
   try {
     if (contentType.includes("application/json")) {
       const body = await response.json();
-      const detail =
-        typeof body?.detail === "string" ? body.detail : undefined;
+      const detail = typeof body?.detail === "string" ? body.detail : undefined;
       return (
-        body?.error || body?.message || detail || `${fallback} (${response.status})`
+        body?.error ||
+        body?.message ||
+        detail ||
+        `${fallback} (${response.status})`
       );
     }
     const text = (await response.text()).trim();
@@ -146,6 +148,13 @@ export const REPORT_TEMPLATE_INSTRUMENTS = [
   "Scion GC_3",
   "Scion GC_4",
   "Inficon_2",
+  "PetraMax",
+  "Eravap",
+  "DMA 4100",
+  "DMA 4200",
+  "Mettler Toledo",
+  "Diana 700",
+  "Clora",
 ] as const;
 
 export const REPORT_TEMPLATE_ANALYZED_BY = [

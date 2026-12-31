@@ -347,7 +347,7 @@ export function Sidebar({ activePage, onNavigate }: SidebarProps) {
         {reportItems.length > 0 && (
           <>
             <Separator className="my-2" />
-            {renderSection("Reports", reportItems, "reports")}
+            {renderSection("Cylinder Status", reportItems, "reports")}
           </>
         )}
 
